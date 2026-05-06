@@ -1,0 +1,37 @@
+# macOS / archives expanded on Windows
+.DS_Store
+__MACOSX/
+
+# Node (VS Code extension)
+node_modules/
+npm-debug.log*
+
+# Java / IntelliJ
+*.class
+target/
+build/
+out/
+.idea/
+*.iml
+
+# Python (simcl-engine)
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Logs & local env
+*.log
+.env
+.env.local
+
+# Windows
+Thumbs.db
+Desktop.ini
+
+# Datasets (not pushed to GitHub)
+finaldataset/
+SimCL/SimCL/finaldataset/

@@ -1,0 +1,1 @@
+{"Id":-1,"Text":"ROOT!","Category":"","Lineno":-1,"SuccNodeId":[],"recursion":[{"Id":938745796,"Text":"return list.get(index++);","Category":"Return","Lineno":6,"SuccNodeId":[],"recursion":[]}]}

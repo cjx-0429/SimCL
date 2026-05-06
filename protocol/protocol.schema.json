@@ -1,0 +1,110 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "SimCL Protocol Schema",
+  "version": "1.0.0",
+  "definitions": {
+    "AnalyzeRequest": {
+      "type": "object",
+      "required": ["requestId", "files"],
+      "properties": {
+        "requestId": { "type": "string" },
+        "workspaceRoot": { "type": "string" },
+        "files": {
+          "type": "array",
+          "items": { "type": "string" },
+          "minItems": 1
+        },
+        "options": {
+          "type": "object",
+          "properties": {
+            "overallThreshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.5 },
+            "fragmentThreshold": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.6 },
+            "maxFiles": { "type": "integer", "minimum": 1, "maximum": 500, "default": 200 },
+            "skipJava": { "type": "boolean", "default": false },
+            "skipParse": { "type": "boolean", "default": false }
+          }
+        }
+      }
+    },
+    "ProgressEvent": {
+      "type": "object",
+      "required": ["type", "requestId", "stage", "message"],
+      "properties": {
+        "type": { "type": "string", "enum": ["progress"] },
+        "requestId": { "type": "string" },
+        "stage": { "type": "string", "enum": ["scan", "parse", "compute", "align", "done"] },
+        "message": { "type": "string" },
+        "percent": { "type": "integer", "minimum": 0, "maximum": 100 }
+      }
+    },
+    "FragmentRange": {
+      "type": "object",
+      "required": ["startLine", "endLine"],
+      "properties": {
+        "startLine": { "type": "integer", "minimum": 0 },
+        "startCol": { "type": "integer", "minimum": 0 },
+        "endLine": { "type": "integer", "minimum": 0 },
+        "endCol": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "Fragment": {
+      "type": "object",
+      "required": ["leftRange", "rightRange", "score"],
+      "properties": {
+        "leftRange": { "$ref": "#/definitions/FragmentRange" },
+        "rightRange": { "$ref": "#/definitions/FragmentRange" },
+        "score": { "type": "number", "minimum": 0, "maximum": 1 },
+        "reason": { "type": "string" }
+      }
+    },
+    "FilePair": {
+      "type": "object",
+      "required": ["leftFile", "rightFile", "pairScore"],
+      "properties": {
+        "leftFile": { "type": "string" },
+        "rightFile": { "type": "string" },
+        "pairScore": { "type": "number", "minimum": 0, "maximum": 1 },
+        "structuralScore": { "type": "number" },
+        "fragments": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/Fragment" }
+        }
+      }
+    },
+    "AnalyzeResult": {
+      "type": "object",
+      "required": ["type", "requestId", "summary", "pairs", "engineVersion"],
+      "properties": {
+        "type": { "type": "string", "enum": ["result"] },
+        "requestId": { "type": "string" },
+        "protocolVersion": { "type": "string" },
+        "engineVersion": { "type": "string" },
+        "summary": {
+          "type": "object",
+          "properties": {
+            "overallSimilarity": { "type": "number" },
+            "structuralScore": { "type": "number" },
+            "suspiciousPairs": { "type": "integer" },
+            "totalPairs": { "type": "integer" },
+            "analyzedFiles": { "type": "integer" },
+            "elapsedMs": { "type": "integer" }
+          }
+        },
+        "pairs": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/FilePair" }
+        }
+      }
+    },
+    "ErrorEvent": {
+      "type": "object",
+      "required": ["type", "requestId", "message"],
+      "properties": {
+        "type": { "type": "string", "enum": ["error"] },
+        "requestId": { "type": "string" },
+        "message": { "type": "string" },
+        "detail": { "type": "string" }
+      }
+    }
+  }
+}

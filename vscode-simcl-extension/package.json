@@ -1,0 +1,156 @@
+{
+  "name": "vscode-simcl",
+  "displayName": "SimCL - Cross-Language Similarity",
+  "description": "跨语言（Java/Python/C#）源码相似度检测与高亮插件",
+  "version": "0.1.0",
+  "publisher": "simcl",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Other", "Programming Languages"],
+  "keywords": ["similarity", "clone detection", "java", "python", "csharp"],
+  "repository": { "type": "git", "url": "https://github.com/simcl/vscode-simcl" },
+  "license": "MIT",
+  "activationEvents": [],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "simcl.analyzeSelected",
+        "title": "SimCL: Analyze Selected Files",
+        "icon": "$(search)"
+      },
+      {
+        "command": "simcl.analyzeWorkspace",
+        "title": "SimCL: Analyze Workspace (Java/Python/C#)",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "simcl.cancelAnalysis",
+        "title": "SimCL: Cancel Current Analysis",
+        "icon": "$(stop)"
+      },
+      {
+        "command": "simcl.clearHighlights",
+        "title": "SimCL: Clear Highlights",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "simcl.exportReport",
+        "title": "SimCL: Export Report (JSON/Markdown)",
+        "icon": "$(export)"
+      },
+      {
+        "command": "simcl.showDashboard",
+        "title": "SimCL: Show Dashboard",
+        "icon": "$(graph)"
+      },
+      {
+        "command": "simcl.revealFragment",
+        "title": "SimCL: Reveal Fragment"
+      }
+    ],
+    "menus": {
+      "explorer/context": [
+        {
+          "command": "simcl.analyzeSelected",
+          "when": "explorerViewletVisible",
+          "group": "simcl@1"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "simcl.analyzeWorkspace",
+          "when": "view == simclResults",
+          "group": "navigation@1"
+        },
+        {
+          "command": "simcl.clearHighlights",
+          "when": "view == simclResults",
+          "group": "navigation@2"
+        },
+        {
+          "command": "simcl.exportReport",
+          "when": "view == simclResults",
+          "group": "navigation@3"
+        },
+        {
+          "command": "simcl.showDashboard",
+          "when": "view == simclResults",
+          "group": "navigation@4"
+        }
+      ]
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "simcl",
+          "title": "SimCL",
+          "icon": "resources/simcl.svg"
+        }
+      ]
+    },
+    "views": {
+      "simcl": [
+        {
+          "id": "simclResults",
+          "name": "相似度结果",
+          "icon": "resources/simcl.svg"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "SimCL",
+      "properties": {
+        "simcl.enginePath": {
+          "type": "string",
+          "default": "",
+          "description": "Python 引擎脚本路径（留空使用内置路径）"
+        },
+        "simcl.pythonPath": {
+          "type": "string",
+          "default": "python",
+          "description": "Python 解释器路径或命令"
+        },
+        "simcl.maxFiles": {
+          "type": "number",
+          "default": 200,
+          "description": "单次分析最大文件数"
+        },
+        "simcl.maxFileSizeKB": {
+          "type": "number",
+          "default": 512,
+          "description": "单文件大小限制（KB）"
+        },
+        "simcl.threshold.overall": {
+          "type": "number",
+          "default": 0.5,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "文件对相似度显示阈值（0-1）"
+        },
+        "simcl.threshold.fragment": {
+          "type": "number",
+          "default": 0.6,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "片段相似度高亮阈值（0-1）"
+        },
+        "simcl.cache.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "是否启用特征缓存"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "typescript": "^5.3.0"
+  }
+}

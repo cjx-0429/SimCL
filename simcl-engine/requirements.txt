@@ -1,0 +1,3 @@
+networkx>=2.8
+pygraphviz>=1.10
+numpy>=1.24

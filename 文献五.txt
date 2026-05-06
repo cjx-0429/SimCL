@@ -1,0 +1,1404 @@
+Latest updates: hps://dl.acm.org/doi/10.1145/3769305
+RESEARCH-ARTICLE
+Rethinking Code Similarity: A Logic-Based Framework for Cross Language Analysis beyond Functional Equivalence
+JICAN ZHANG, Sun Yat-Sen University, Guangzhou, Guangdong, China
+JIANENG ZHANG, Sun Yat-Sen University, Guangzhou, Guangdong, China
+XIN SHEN, Sun Yat-Sen University, Guangzhou, Guangdong, China
+LEI XUE, Sun Yat-Sen University, Guangzhou, Guangdong, China
+LIMING NIE, Sun Yat-Sen University, Guangzhou, Guangdong, China
+FENGWEI LIN, Shenzhen Technology University, Shenzhen, Guangdong, China
+View all
+Open Access Support provided by:
+Macau University of Science and Technology
+Sun Yat-Sen University
+Shenzhen Technology University
+PDF Download
+3769305.pdf
+04 January 2026
+Total Citations: 0
+Total Downloads: 168
+Accepted: 02 September 2025
+Revised: 07 July 2025
+Received: 25 February 2025
+Citation in BibTeX format
+ACM Transactions on Soware Engineering and Methodology
+hps://doi.org/10.1145/3769305
+EISSN: 1557-7392
+.
+Rethinking Code Similarity: A Logic-Based Framework for
+Cross-Language Analysis beyond Functional Equivalence
+JICAN ZHANG, JIANENG ZHANG, and XIN SHEN, Shenzhen Campus of Sun Yat-sen University,
+China
+LEI XUE∗
+, Shenzhen Campus of Sun Yat-sen University and Guangdong Provincial Key Laboratory of Information
+Security Technology, China
+LIMING NIE, Shenzhen Technology University, China
+FENGWEI LIN and KEFENG WU, Shenzhen Campus of Sun Yat-sen University, China
+TAO ZHANG, Macau University of Science and Technology, China
+PINGXIN DU, NSFOCUS Technologies Group Co., Ltd, China
+Cross-language code plagiarism and vulnerability propagation pose significant threats to software integrity, necessitating
+advanced methods for code similarity analysis. Traditional approaches primarily emphasize functional equivalence, often
+overlooking deeper structural and algorithmic similarities. Consequently, these methods frequently misclassify code fragments
+as similar solely based on functional alignment, despite substantial differences in their underlying logic or algorithmic
+implementation. To address this critical limitation, we propose SimCL, a novel logic-driven cross-language code similarity
+analysis framework. The core innovation of SimCL lies in employing a unified Control Flow Graph (uCFG) representation,
+derived from a newly introduced language-agnostic Unified Intermediate Representation (uIR). This unified approach facilitates
+the precise identification of logical similarities across diverse programming languages, transcending syntactic and superficial
+functional similarities. Furthermore, we introduce SimGK, a tailored similarity calculation algorithm leveraging graph kernel
+techniques specifically optimized for accurately comparing code-related uCFGs. To rigorously evaluate SimCL, we constructed
+two distinctive datasets: the TranDataset, comprising logically and functionally similar cross-language code pairs, and the
+FuncDataset, consisting of logically similar yet functionally distinct pairs. These datasets address gaps in existing resources by
+explicitly differentiating between logical and functional dimensions. Comprehensive experimental results indicate that SimCL
+significantly outperforms existing state-of-the-art approaches in cross-language code similarity detection, demonstrating
+superior precision, recall, and F1 scores. Thus, SimCL effectively addresses current limitations, substantially enhancing
+accuracy and reliability in detecting code clones and vulnerability propagation across programming languages.
+CCS Concepts: • Security and privacy → Software security engineering.
+Additional Key Words and Phrases: Code similarity, Cross-language analysis, Intermediate representation, Vulnerability
+detection
+∗The corresponding author.
+Authors’ Contact Information: Jican Zhang; Jianeng Zhang; Xin Shen, Shenzhen Campus of Sun Yat-sen University, Shenzhen, Guangdong,
+China, zhangjc8, zhangjn66, shenx36@mail2.sysu.edu.cn; Lei Xue, Shenzhen Campus of Sun Yat-sen University and Guangdong Provincial Key
+Laboratory of Information Security Technology, Shenzhen, Guangdong, China, xuelei3@mail.sysu.edu.cn; Liming Nie, Shenzhen Technology
+University, Shenzhen, Guangdong, China; Fengwei Lin; Kefeng Wu, Shenzhen Campus of Sun Yat-sen University, Shenzhen, Guangdong,
+China, linfw3, wukf23@mail.sysu.edu.cn; Tao Zhang, Macau University of Science and Technology, Macao, China, tazhang@mu st.edu.mo;
+Pingxin Du, NSFOCUS Technologies Group Co., Ltd, Beijing, China, dupingxin@nsfocus.com.
+Permission to make digital or hard copies of all or part of this work for personal or classroom use is granted without fee provided that
+copies are not made or distributed for profit or commercial advantage and that copies bear this notice and the full citation on the first page.
+Copyrights for components of this work owned by others than the author(s) must be honored. Abstracting with credit is permitted. To copy
+otherwise, or republish, to post on servers or to redistribute to lists, requires prior specific permission and/or a fee. Request permissions from
+permissions@acm.org.
+© 2025 Copyright held by the owner/author(s).
+ACM 1557-7392/2025/10-ART
+https://doi.org/10.1145/3769305
+ACM Trans. Softw. Eng. Methodol.
+2 • Zhang et al.
+1 INTRODUCTION
+Software developers increasingly reuse existing open-source code libraries to boost efficiency and reduce develop ment costs. According to recent studies, approximately 90% of global software systems incorporate open-source
+code [16]. While this reuse accelerates development and leverages community-driven innovations, it also intro duces two significant challenges. Firstly, there is an increased risk of cross-language code plagiarism, as developers
+might translate existing open-source implementations into different programming languages without proper
+attribution, potentially infringing intellectual property rights. Secondly, translating code between languages can
+inadvertently propagate defects and introduce functional inconsistencies, thereby increasing the risks of errors
+in new systems.
+Newly developed AI coding assistants, such as CodeGeex [52] and Cody [4], simplify the process of cross language code conversion significantly. These tools enable rapid translation of code directly within integrated
+development environments (IDEs) such as Visual Studio Code. However, their ease of use also heightens the
+risk of propagating original code errors and defects across multiple languages [3, 12], complicating the task of
+maintaining high-quality software.
+It is important to distinguish clearly between the concepts of functional similarity and logic similarity in the
+context of code translation. Traditional code cloning detection methodologies primarily focus on functional
+duplication, which relates to the final outputs or outcomes of the code. In contrast, the translation of code between
+languages emphasizes preserving the implementation logic, involving the underlying algorithms, operational
+sequences, decision structures, and control flows. Consequently, code segments with identical functionalities but
+different underlying algorithms and control flows should be categorized as logically dissimilar.
+Existing methodologies for detecting code similarity within single programming languages, including tools like
+SourcererCC [41], NiCad [15], CCFinder [25], Deckard [21], and CCGraph [54], have demonstrated considerable
+effectiveness. However, methods capable of accurately identifying logic similarity across different programming
+languages remain significantly underdeveloped. Recent work such as ZC3 [28] has started to address this issue by
+leveraging pretrained language models for zero-shot clone detection. While ZC3 acknowledges the importance of
+logic similarity, its detection mechanism still heavily relies on embeddings learned from functional behavior and
+may struggle with distinguishing logically similar but functionally different code pairs. Our work, in contrast,
+focuses explicitly on logic-preserving structural representations derived from control flow semantics. Current
+cross-language similarity detection methods predominantly address functional similarity, thus overlooking deeper
+structural and algorithmic commonalities.
+Unlike prior work focused on functional similarity (often equated with semantic clone detection), our goal
+is to capture logic-preserving patterns in cross-language code, even when functional outputs vary slightly or
+are extended. We do not focus on detecting functionally similar but structurally diverse code pairs. In this
+study, we rigorously define code logic similarity as the consistency observed in the control flow structure,
+algorithmic decision paths, and sequential operations implemented across different code snippets. Unlike general
+code similarity that focuses predominantly on textual or syntactic correspondence and functional equivalence,
+logic similarity detection explicitly targets structural equivalences captured through Control Flow Graphs (CFGs).
+Thus, logic similarity detection can precisely discern when two or more code fragments share the same underlying
+computational process despite potential differences in programming language syntax or minor variations in their
+functional outcomes. For clear illustration:
+• Logically Similar Code: Two separate implementations using the bubble sort algorithm, where one
+implementation simply sorts an array, while the other identifies the second-largest element after sorting.
+The algorithmic control flows and decision processes are identical in both implementations despite slight
+differences in their functional goals.
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 3
+• Logically Dissimilar Code: An implementation utilizing the bubble sort algorithm compared to another
+implementation employing the quick sort algorithm. Even though both achieve similar sorted outcomes,
+their internal control flows and algorithmic steps fundamentally differ, categorizing them as logically
+dissimilar.
+To facilitate accurate detection of code logic similarity across multiple programming languages, we introduce a
+novel approach that leverages unified Control Flow Graphs (uCFG). Initially, the target source code from various
+languages is transformed into a language-agnostic Unified Intermediate Representation (uIR), effectively standard izing the intrinsic logic and control flow across different programming environments. This standardization serves
+as the foundation for constructing unified Control Flow Graphs, enabling consistent and precise comparative
+analysis of logic similarity.
+Our proposed method subsequently evaluates code similarity based on these unified representations, employing
+a specifically designed graph kernel algorithm, termed SimGK, optimized to analyze and compare uCFG structures
+effectively. The SimGK algorithm addresses limitations encountered in existing graph similarity algorithms,
+offering improved accuracy and efficiency specifically tailored to the characteristics of software control flow
+graphs.
+Additionally, recognizing limitations in existing datasets for logic-based similarity detection, we constructed
+two novel datasets. The first dataset, TranDataset, comprises code snippets that are both logically and functionally
+consistent across Java, Python, and C#. The second dataset, FuncDataset, includes snippets that maintain logical
+consistency but differ in their functional outputs. This distinction ensures robust evaluation and validation of
+logic similarity detection techniques. While code reuse and cross-language similarity detection are relevant for
+tasks such as vulnerability detection and plagiarism analysis, our primary focus in this work is on analyzing
+whether code logic is preserved during cross-language translation, especially under automated tools such as
+large language models (LLMs). We aim to build a foundation for deeper understanding and assessment of logic
+consistency in translated code.
+In conclusion, this research makes several notable contributions:
+• We provides a rigorous definition and a systematic analysis dataset specifically focused on code logic
+similarity, emphasizing structural and algorithmic consistency rather than purely functional equivalence.
+• We proposes and implements a novel language-agnostic intermediate representation (uIR) and a unified
+Control Flow Graph representation (uCFG) that captures and standardizes the underlying implementation
+logic across various programming languages.
+• We introduces a novel graph kernel that aggregates control-flow information solely from predecessor
+nodes, in contrast to traditional kernels like Weisfeiler-Lehman. This design better models the semantics
+of program execution and has been empirically shown to outperform existing kernels in logic similarity
+detection.
+• We introduces SimCL, a practical framework validated through extensive experimentation, which demon strates superior performance in accurately identifying logic similarities compared to traditional functional based code similarity detection tools. This framework supports scalability and extensibility, allowing
+for easy integration of additional programming languages through modular plugins.Compared to large
+language model baselines, SimCL offers deterministic, interpretable, and efficient logic similarity analysis
+with consistently higher accuracy on logic-sensitive datasets.
+2 PRELIMINARY KNOWLEDGE
+This section provides essential background knowledge and illustrative examples necessary to understand the
+rationale behind our proposed methodology.
+ACM Trans. Softw. Eng. Methodol.
+4 • Zhang et al.
+2.1 Code Logic
+Code logic encompasses the algorithms, sequences of operations, and decision-making processes utilized to
+achieve specific computational objectives, explicitly defining how inputs are transformed into outputs. Common
+methods for representing code logic include pseudocode, flowcharts, state diagrams, and Control Flow Graphs
+(CFGs).
+Pseudocode employs a simplified, natural language-like syntax, allowing straightforward communication of
+algorithmic ideas. Nevertheless, pseudocode often lacks detailed control flow information, rendering it insufficient
+for accurately representing complex programming structures. Flowcharts graphically illustrate control flows
+intuitively, suitable for basic logic but cumbersome for managing intricate code structures involving multiple
+conditional branches and loops. State diagrams effectively represent state transitions, particularly in state-driven
+programs, but offer limited insights into comprehensive algorithmic logic and control flow.
+Conversely, Control Flow Graphs (CFGs) accurately depict program execution paths and control structures.
+CFGs use nodes to represent code statements or decision points and edges to indicate transitions, making them
+particularly suitable for complex logic representation. Due to their detailed and systematic characteristics, CFGs
+are crucial for analyzing, optimizing, and debugging complex software systems.
+However, tools from different programming languages may generate CFGs with discrepancies arising from
+language-specific syntactical and structural differences. To mitigate this issue, we propose converting the code
+from diverse programming languages into a unified language-agnostic representation, the Unified Intermediate
+Representation (uIR), from which unified Control Flow Graphs (uCFG) are constructed. This unified approach
+standardizes logic representation, allowing effective cross-language code similarity analysis. More details about
+this method are provided in Section 3.
+2.2 Code Logic Clone
+Code logic cloning refers to identifying code segments sharing similar underlying logic structures, regardless
+of functional equivalence. This approach contrasts with traditional functional similarity analysis, emphasizing
+structural and algorithmic consistencies, including commonalities in algorithm design, control flows, and op erational sequences. Logic clones can be categorized along two dimensions—logic similarity and functionality
+similarity—resulting in four distinct types:
+• Same Logic and Same Functionality: Programs identical in both logic and functionality, such as two
+distinct implementations of bubble sort for array sorting.
+• Same Logic but Different Functionality: Programs that share identical logic but achieve different
+functionalities. For example, one program sorts data using bubble sort, while another utilizes bubble sort
+and subsequently extracts additional information, such as the second-largest element.
+• Different Logic but Same Functionality: Programs achieving the same functionality through different
+logic structures. For instance, one program employs bubble sort while another uses quick sort, both
+performing array sorting.
+• Different Logic and Different Functionality: Programs differing significantly in both logic and
+functionality, such as a sorting algorithm compared to an image processing algorithm.
+2.3 Graph Kernel
+Graph kernels are powerful tools in machine learning for measuring similarity between graphs, extensively
+used in tasks such as classification, clustering, and anomaly detection. Fundamentally, a graph kernel quantifies
+similarity by implicitly mapping graphs into a high-dimensional feature space through decomposition into
+simpler substructures. These substructures can be paths, subgraphs, subtrees, or other meaningful graph patterns.
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 5
+(a) Bubble Sort in Java
+1 public static void BubbleSort(int[]
+A){
+2 for(int i = 1; i < A.length; i++){
+3 for(int j = 0; j <= A.length-1-i;j
+++){
+4 if (A[j] > A[j + 1]) {
+5 int temp;
+6 temp = A[j];
+7 A[j] = A[j + 1];
+8 A[j + 1] = temp; } } } }
+(b) Bubble Sort in C#
+1 static void BubbleSort(int[] A) {
+2 int n = A.Length;
+3 for(int i = 0; i < n - 1; i++){
+4 for(int j = 0; j < n - i - 1; j++){
+5 if(A[j] > A[j + 1]) {
+6 int temp = A[j];
+7 A[j] = A[j + 1];
+8 A[j + 1] = temp; } } } }
+(c) Quick Sort in Python
+1 def quicksort(arr):
+2 if len(arr) <= 1: return arr
+3 pivot = arr[0]
+4 left = [x for x in arr[1:] if x
+<= pivot]
+5 right = [x for x in arr[1:] if x
+> pivot]
+6 sorted_left = quicksort(left)
+7 sorted_right = quicksort(right)
+8 return sorted_left + [pivot] +
+sorted_right
+Fig. 1. motivation example
+Formally, given two graphs 퐺1 = (푉1, 퐸1) and 퐺2 = (푉2, 퐸2), a graph kernel 퐾(퐺1,퐺2) evaluates the similarity
+based on the occurrence and structural similarity of these substructures. Let 퐹 denote a decomposition method
+that extracts characteristic substructures from graphs. Applying 퐹 to the two graphs yields substructure sets:
+퐹 (퐺1) = {푆1,1, 푆1,2, . . . , 푆1,푚}, 퐹 (퐺2) = {푆2,1, 푆2,2, . . . , 푆2,푛}
+where 푚 and 푛 are the respective numbers of substructures identified.
+The general formulation of a graph kernel based on substructure decomposition can be defined as:
+퐾(퐺1,퐺2) =
+푚Õ
+푖=1
+푛Õ
+푗=1
+휑
+  푆1,푖, 푆2,푗 (1)
+Here, the kernel function 휑(푆1,푖, 푆2,푗) typically returns a value indicating structural similarity or isomorphism
+between the substructures 푆1,푖 and 푆2,푗 . Specifically, it is defined as:
+휑(푆1,푖, 푆2,푗) =
+(
+1
+0
+,
+,
+if
+otherwise
+푆1,푖 and 푆2,푗 are isomorphic
+Such a binary criterion is common in graph kernels that strictly rely on structural equivalence. Among various
+graph kernels, the Weisfeiler-Lehman (WL) kernel has gained popularity due to its computational efficiency
+and effectiveness in capturing structural information. It employs an iterative relabeling process inspired by the
+Weisfeiler-Lehman graph isomorphism test. This process enriches node labels by aggregating neighborhood
+information iteratively, thereby generating more expressive graph representations. Consequently, WL kernels
+provide a practical trade-off between computational cost and structural expressiveness, particularly suited for
+applications in code similarity detection across different programming languages, where abstract syntax trees or
+code dependency graphs can be effectively compared.
+2.4 Motivating Example
+To illustrate the necessity and significance of our proposed logic-based similarity detection approach, consider
+three code snippets each performing sorting operations:
+Figure 1 (a) presents a Java implementation of the bubble sort algorithm, Figure 1 (b) demonstrates the bubble
+sort algorithm in C#, and Figure 1 (c) illustrates a quick sort algorithm implemented in Python. Although all
+three snippets aim at sorting arrays, only Figure 1 (a) and Figure 1 (b) exhibit identical logic, both utilizing bubble
+ACM Trans. Softw. Eng. Methodol.
+6 • Zhang et al.
+Fig. 2. Approach Overview of SimCL.
+sort. Conversely, Figure 1 (c) , despite achieving the same sorting functionality, employs fundamentally different
+logic through quick sort.
+Existing cross-language similarity detection tools, such as CLCDSA [36] and CLCMiner [14], primarily analyze
+superficial commonalities such as conditional or loop statement counts. However, these metrics fail to differentiate
+algorithmic nuances adequately, leading to false positives in logic similarity detection. Similarly, tools like
+CodeBERT [17] and C4 [43] apply NLP techniques but struggle with cross-language syntactical variations, often
+incorrectly identifying functionally similar yet logically distinct code as clones.
+To resolve these limitations, we propose a graph-based approach explicitly targeting logical similarity across
+programming languages. By converting code to a language-agnostic unified representation (uIR) and constructing
+corresponding unified Control Flow Graphs (uCFG), our method precisely captures underlying logic structures.
+Our approach effectively distinguishes logically identical implementations from those merely sharing similar
+functionalities but differing significantly in logic, thus significantly reducing false positives.
+3 METHODOLOGY
+This section first describes the overview of our cross-language code similarity analysis framework SimCL, followed
+by the detailed designs and implementations of its components.
+3.1 Overview of SimCL
+The overview of our proposed cross-language logical similarity framework is illustrated in Figure 2, and it consists
+of four major modules, including Code Standardization, uIR Generation, uCFG Building, and Logical Similarity
+Analysis.
+Code Standardization: The purpose of this module is to simplify the code and unify the code syntax across
+different programming languages. Meanwhile, we removed the code that was not directly related to the code
+logic. This processing module aids in the generation of intermediate code representations in uIR Generation,
+ensuring consistency and simplifying cross-language translation. More details are in §3.2.
+uIR Generation: The functionality of this module is to standardize the target code of different programming
+languages, enabling the representation of the code logic in the unified representation during uCFG building. This
+is achieved by converting the processed code into a unified intermediate representation (uIR). More details are in
+§3.3).
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 7
+uCFG Building: This module extracts code logic of various programming languages leveraging the generated
+uIR. Based on uIR, it builds a unified control flow graph (uCFG) for code in different programming languages,
+using uCFG to consistently represent the logic in a standardized format. More details are in §3.4.
+Logical Similarity Determination: This module is dedicated to calculating code similarity by leveraging the
+constructed cross-language uCFGs and evaluating the degree of resemblance between code written in different
+programming languages. More details are in §3.5.
+3.2 Code Standardization
+Fig. 3. (a) - (c) show ununified code in Java, C#, and Python. (d) - (f) show their unified versions. Colored boxes highlight
+standardized loop structures.
+3.2.1 Code Slimming. Effective logic analysis requires removing non-essential elements that obscure program
+behavior. Hence, in this paper, to accurately capture the logics of target code, code slimming is conducted to
+eliminate three categories of logic-irrelevant content: (1) Comments including single-line (e.g., //) and block (e.g.,
+ACM Trans. Softw. Eng. Methodol.
+8 • Zhang et al.
+/* */) notations, which explain intent but don’t affect execution; (2) Whitespace such as empty lines and extra
+spaces that serve only readability purposes; (3) Formatting characters like brackets and punctuation that define
+code structure without influencing logic.
+This filtering focuses analysis on the core sequence of operations that actually execute during program runtime.
+As shown in Figures 3 (a) - 3 (c) , the slimming process preserves all control flow elements (loops, conditionals,
+jumps) while stripping away non-executable components.
+This process not only preserves the logical structure of the code but also reduces the volume of code to be
+analyzed, thereby enhancing both the efficiency and accuracy of the analysis.
+update
+for (init; condition; update){
+block;
+}
+init
+condition
+block
+for variable in iterable:
+block
+(a) For statement of Java and C# (b) For statement of Python
+for (init; condition; update)
+block
+for variable in iterable
+block
+for variable in iterable
+block
+Fig. 4. The left parts are the original CFGs of For statements, while the right ones show the unified CFGs.
+3.2.2 Code Unification. Cross-language code similarity analysis requires reconciling syntactic variations while
+preserving logical equivalence. Our unification process addresses this challenge through AST-driven normalization
+of three fundamental control flow elements: conditional statements, loop structures, and jump operations. These
+elements collectively govern execution paths across all imperative programming languages. Specifically, to
+maintain the consistent logical representation of code exhibiting identical logic, we first eliminate discrepancies
+arising from language-specific or infrequently used syntactic features. Across all programming languages, code
+flow (a.k.a., execution paths) is primarily influenced by three categories of statements that are the conditional
+statements, loop statements, and jump statements. These statements govern the execution of code based on
+specific conditions, enabling branching, iteration, and abrupt alterations in control flow. By unifying how these
+key elements are represented, we ensure that the logical structure of the code remains consistent, irrespective of
+the programming language in which it is implemented.
+The syntaxes of the control flow dependency statements vary across different programming languages. In
+addition, even within a single language, various statements can be used to express the same logic, such as For and
+While statements. This can result in code with identical logic but different syntactic expressions. We demonstrate
+the common and unique coding styles in Figure 3. The figure illustrates codes of three programming languages,
+i.e., Java, Python, and C#. They all implement the same logic, which iterates through a list of integer nums.
+Specifically, for even nums, its square is added to a new list defined as result. For odd nums, they are directly added
+to the list result. Despite the consistent underlying logic, the implementations differ significantly. Java employs
+the conventional For and If-Else statements, C# uses a ternary operator, while Python utilizes list comprehension.
+To achieve this unification, we initially employed AST (Abstract Syntax Tree) parsing libraries, namely
+CSharpASTParse [5], JavaASTParse [6], and PythonASTParse [7]. These libraries facilitate the parsing and
+analysis of code through ASTs, enabling the identification and extraction of core structural, control flow, and
+logical information. During the parsing process, the AST effectively captures the syntactic and logical details of the
+program, allowing for the identification of diverse implementation approaches that convey identical logic across
+different languages. This includes variations in conditional statements, loops, and expressions. Leveraging the
+extracted information, we subsequently reorganized the code, unified its syntactic representations, and mapped
+it to a unified format. As the simples showing in Figure 3 (d - f), despite syntactic differences, all implementations
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 9
+Table 1. Features of node and common implementations
+Semantics Syntax/Opcode Feature
+Assignment =, +=, … No. of assignment operations
+Conditional if, elif, … No. of conditional judgment operations
+Return return, … No. of return operations
+Loop for, while, … No. of loop operations
+Add +, +=, ++, … No. of addition operations
+Equal ==, … No. of equality comparison operations
+Sub -, -=, –, … No. of subtraction operations
+Not !, not, … No. of negation operations
+Less <, … No. of less-than comparison operations
+NotEqual !=, <> … No. of inequality comparison operations
+And &&, and, … No. of logical AND operations
+Greater >, … No. of greater-than comparison operations
+Mul *, *=, … No. of multiplication operations
+Or k , or, … No. of logical OR operations
+Output print, … No. of output operations
+Div /, //, /=, … No. of division operations
+GreaterEqual ≥, … No. of greater-than-or-equal comparison opera tions
+LessEqual ≤, … No. of less-than-or-equal comparison operations
+Mod %, … No. of modulo operations
+BitAnd &, &=, … No. of bitwise AND operations
+Power **, pow, … No. of exponentiation operations
+LeftShift  ,  =, … No. of left shift operations
+BitOr |, |=, … No. of bitwise OR operations
+RightShift  ,  =, … No. of right shift operations
+Sqrt sqrt(), … No. of square root operations
+BitXor ˆ,ˆ=, … No. of bitwise XOR operations
+BitNot ∼, … No. of bitwise NOT operations
+unify to the same canonical form through: variable naming standardization, Control structure alignment, and
+expression normalization.
+Currently, our unification mechanism supports a set of commonly used language-specific constructs. For
+instance: Python list comprehensions are expanded into equivalent for loops with conditionals Ternary operators
+in Java/C# are transformed into if-else blocks However, certain complex or idiomatic constructs—such as
+Java Stream APIs, functional lambdas, or Python generators—are only partially handled. These cases are either:
+Simplified (e.g., converting streams into imperative loops when possible) Left unsupported, with a fallback to
+structural matching We acknowledge the need to enhance our transformation rules to handle such constructs
+more comprehensively, which we identify as future work in Section 6.
+ACM Trans. Softw. Eng. Methodol.
+10 • Zhang et al.
+By establishing heuristic rules, we mapped these diverse implementations to a unified format, ensuring both
+syntactic and logical consistency. This unified format not only preserves the logical behavior of the original code
+but also provides a clear and structured foundation for the subsequent generation of the uCFG. The unification
+process substantially reduces syntactic inconsistencies across different languages, thereby establishing a reliable
+foundation for cross-language code logic similarity analysis. The unified code is depicted in the figure.
+Nevertheless, even after unification, statements that represent the same logic may still display substantial
+differences in control flow. This discrepancy stems from the varied syntactical implementations, despite the
+inherent logical similarity. We further unified the logical representations across different programming languages
+to ensure consistent representation of the same logic in the control flow graph. In this process of simplification,
+we selected the most simplified implementation among the three languages as the baseline and converted the
+control flow of the other two languages to align with this unified format, thereby achieving consistency in logical
+representation.
+Taking the “for” loop as an example in Figure 4, Java and C# typically use the format “for(init; condition;
+update)”, while Python employs “for variable in iterable”. Despite differences in syntax, these implemen tations execute the same logic of iterating the loop n times. Specifically, in Java and C#, the “for” loop initializes
+a variable, evaluates whether it meets the specified condition, and, if the condition holds, executes the loop body
+while updating the variable after each iteration. In contrast, Python’s “for” loop directly iterates over the values
+in an iterable, eliminating the need for explicit variable initialization or updates.
+Although these implementations are logically equivalent, they differ in their representation in the control
+flow graph, which could lead to discrepancies in logic similarity detection. To address this issue, we transformed
+the “for” loop representations in Java and C# to match the format used in Python, ensuring the accuracy of
+subsequent logic similarity analysis.
+With such standardized implementations, programs with identical logic will demonstrate consistent control
+flow behavior, irrespective of the programming language in which they are written.
+1 3 5 7 9 11 13 15 17 19 21 23 25 27
+Feature Number
+85
+87
+89
+91
+93
+95
+97
+99
+Python & C#
+Java & C#
+Java & Python
+Fig. 5. F1 scores between different programming languages with different features.
+3.2.3 Statement Encoding. While the above standardization process addresses syntactic variations, semantically
+equivalent statements may still exhibit structural differences across languages. For example, a Python loop (“for
+a in range(0, b)”) and its Java equivalent (“for(a = 0; a < b; a++)”) implement identical logic through
+different syntax. To enable language-agnostic comparison, we further design a unified encoding scheme that
+captures essential logical patterns.
+To ensure that statement encoding captures essential cross-language semantics while avoiding language specific noise, we conducted a feature selection experiment. Starting from the most frequent features in Table 1,
+ACM Trans. Softw. Eng. Methodol. F1 Score
+Cross-Language Analysis beyond Functional Equivalence • 11
+we incrementally added features one by one, evaluating performance on the TranDataset using F1 score as the
+metric.
+As shown in Figure 5, the F1 score steadily improves when adding the first 7–8 features and reaches a peak
+around 11 features. Adding more features beyond that point yields diminishing or even negative returns, likely
+due to overfitting or the inclusion of language-specific details.
+This empirical process justifies our choice of the top 11 features as a compact and effective representation for
+capturing statement-level semantics in a language-agnostic way.
+• Control Structures: Loops, conditionals, and jumps
+• Operations: Arithmetic, logical, and bitwise operations
+• Data Flow: Variable assignments and returns
+To determine the optimal feature combination, we conducted incremental experiments measuring detection
+accuracy. Starting with the most frequent feature, we progressively added subsequent features while tracking F1
+scores - our chosen metric for balancing precision and recall. Figure 5 reveals three key patterns:
+• F1 scores improve steadily as we incorporate the top features ranked by frequency
+• The highest F1 score is achieved around 11 features, beyond which performance plateaus or declines
+• This suggests that the selected 11 features provide an optimal trade-off between cross-language expres siveness and noise reduction
+These findings validate our feature selection process and support the use of this encoding scheme in capturing
+semantically meaningful and generalizable patterns across different programming languages.
+This analysis identifies the top 11 features as the optimal set, achieving peak F1 scores of 96.54% (Java-Python),
+98.07% (Java-C#), and 97.25% (Python-C#). Each statement is ultimately encoded as an 11-dimensional vector
+where each dimension corresponds to one of these selected features, effectively capturing essential logic while
+filtering language-specific noise.
+3.3 uIR Generation
+To further mitigate the noise introduced by syntax differences across various programming languages, we
+propose a universal, language-independent intermediate code representation. The objective of this representation
+is to standardize the format of code information by abstracting the common elements shared among different
+programming languages, thereby enabling more effective cross-language code analysis. To achieve this, we
+designed and implemented a uIR generation engine that efficiently converts source code from diverse programming
+languages (e.g., Java, Python, and C#) into the uIR format. This approach facilitates the standardization of complex
+and varied syntactic structures into a unified representation.
+In terms of implementation, we define seven key attributes for each statement in the source code to capture its
+syntactic and positional information. These attributes are: ID, Label, Category, NS (Next Statement), NCS (Nearest
+Conditional Statement), NLS (Nearest Loop Statement), and NSS (Nearest Sub Statement). These attributes not
+only encapsulate the fundamental characteristics of each statement but also provide a language-independent
+description of its contextual and structural position within the code. These attributes are extracted through the
+AST of the code.
+ID: The identifier of the statement in the source code. To ensure the uniqueness of statements within a code file
+and to prevent identical statements or multiple statements on a single line, an ID is generated based on the hash
+value of the combined line number and statement content. This approach aims to reduce duplicate statements
+within a code segment and solve multiple statements on a single line.
+Label: Vector representation of statement. We use an 11-dimensional vector obtained from the statement
+encoding process as the label for the statement.
+ACM Trans. Softw. Eng. Methodol.
+12 • Zhang et al.
+Category: The category of a statement specifies its type within the code structure, including classifications
+such as loop statements, assignment statements, and other relevant types based on its nature and purpose.
+NS: The next statement is at the same hierarchical level as the current statement. If available, NS represents the
+ID of the next statement; otherwise, we set it to Null.
+NCS: The NCS refers to the nearest conditional statement along all predecessor paths of a given statement in
+the code. If a conditional statement exists, its corresponding ID is provided; otherwise, this attribute is set to Null
+to indicate the absence of any preceding conditional statement.
+NLS: It refers to the closest loop statement in all the predecessor paths of a given statement in the code. If such
+a loop statement exists, its corresponding ID is provided; otherwise, if no preceding loop statement is found, this
+attribute is set to Null.
+NSS: When there are nested statements, the NSS represents the ID of the first statement within the loop body;
+otherwise, it is set to Null if no such statements exist.
+For instance, in Figure 6(a), we focus on the statement enclosed in the red box, labeled as if(condition)
+and its corresponding uIR shown in Figure 6(b). The ID for this statement is derived by combining its content
+with the line number to generate the corresponding hash value. In this scenario, both NS and NCS are Null,
+indicating that there is no next statement at the same level and no nearest conditional statement. While its NLS
+is the ID of the statement on line 1, NSS is the ID of the statement on line 3. Through similar processes, each
+code file is converted into the format illustrated in Figure 6(b), ultimately unifying the code formats of different
+programming languages.
+(b) uIR (a) Source Code (c) uCFG
+uCFG
+Building
+Id: hash(Label & 2)
+Label: [01000000000]
+Category: Condition
+NS: Null
+NCS: Null
+NLS: Id of line 1
+NSS: Id of line 3
+...
+...
+[00010000000]
+[01000000000]
+[10000000000] [10000000000]
+True False
+1 for item in iterable
+2 if condition:
+3 assignment 
+4 else:
+5 assignment
+Fig. 6. The process of converting source code to uIR, and ultimately transforming it into uCFG.
+3.4 uCFG Generation
+We build uCFG based on the uIR generated in Section 3.3. Furthermore, we standardize various code statements,
+such as list comprehensions and ternary operators, by transforming source code from different programming
+languages into a uniform Intermediate Representation, i.e., uIR. For uIR, each element is characterized by its
+attributes, including ID, Label, Category, NS, NCS, NLS, and NSS. In addition, inspired by StatiCFG [2], we
+implement a specific uCFG builder to transform uIR into uCFG, as shown in Figure 6(c). We first parse the uIR file
+and analyze each statement individually to determine its type and extract relevant information. This includes the
+NS, NCS, NLS, and NSS for each statement. These key pieces of information help accurately interpret the context
+and scope of each statement. Therefore, we can construct a uCFG to visually represent the program’s overall
+logical structure. Such analysis can accurately determine the predecessor and successor nodes of each statement,
+thereby enabling effective construction of the CFGs.
+A node of the CFG may encompass multiple non-branching statements, and therefore, when building uCFG,
+we consolidate the labels of all non-branching statements within a node to assign a unified label to that node.
+Such handling allows us to convert code fragments from various programming languages into uCFGs, effectively
+and uniformly representing code logic.
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 13
+3.5 Logical Similarity Determination
+To effectively support the graphical code representations uCFG, we also designed a novel similarity calculation
+algorithm, named SimGK, which is designed based on a specialized graph kernel to capture the intricate structural
+characteristics inherent in code representations.
+Algorithm 1 Code Graph Kernel Algorithm based Logic Similarity Calculation
+Input: the uCFG pairs(퐺,퐺0 ), 푉 is node list of 퐺 and 푉
+0 is node list of 퐺
+0 , 푣 is node in 푉 or 푉
+0 , 푃 (푣) is precessor
+nodes of 푣, 푙(푣) is label of 푣, 푛 is the number of iterations of CodeGK, 푇 is the threshold of uCFG similarity.
+Output: S is the set of logic similar uCFG pairs.
+1: function Clone(퐺,퐺
+0 ,푉 ,푉
+0 ,푛,푇 )
+2: for each pair (퐺,퐺
+0 ) in candidate pairs do
+3: for 푖푡ℎ iteration in 푛 times do
+4: for each node 푣 in 푉 or 푉
+0 do
+5: if the length of 푃 (푣) is not 0 then
+6: 푙(푣) ← 푙(푣) + Σ(푙(푃 (푣)))
+7: end if
+8: end for
+9: end for
+10: 푡표푡푎푙푙푎푏푒푙푠 = 푚푎푥 (푠푖푧푒 (푉 ), 푠푖푧푒 (푉
+0 ))
+11: 푠푎푚푒푙푎푏푒푙푠 = 푠푖푧푒 (푠푎푚푒푙푎푏푒푙(푙(푉 ),푙(푉
+0 )))
+12: 푠푖푚 = 푠푎푚푒푙푎푏푒푙푠/푡표푡푎푙푙푎푏푒푙푠
+13: if 푠푖푚 > 푇 then
+14: 푆 ← 푆 ∪ (퐺,퐺0 )
+15: end if
+16: end for
+17: end function
+3.5.1 Graph Kernel. Unlike traditional graph kernels, which typically apply symmetric neighborhood aggregation
+(e.g., Weisfeiler-Lehman aggregates all adjacent node labels), SimGK is specifically designed for the semantics of
+control flow graphs (uCFGs). In program execution, a statement can only be executed after all of its predecessors
+have been executed. Therefore, SimGK updates each node’s representation by aggregating information exclusively
+from its predecessor nodes. This directional and causality-aware propagation ensures that the evolving label of
+a node reflects only the upstream logical structure that leads to its execution. Such a design avoids semantic
+distortion that could be introduced by successor nodes.
+To effectively model the dependencies and relationships between various elements of the code, we propose a
+new graph kernel (i.e., CodeGK) that accounts for the contextual state of each statement, integrating the dynamic
+characteristics of program execution.
+Compared to general-purpose graph kernels like Weisfeiler-Lehman (WL), our proposed SimGK adopts a
+control-flow-aware label propagation mechanism tailored to program semantics. Specifically, WL and similar
+kernels aggregate node labels from all adjacent neighbors, which is suitable for general graphs but insufficiently
+aligned with the sequential execution model of programs. In control flow graphs, a program statement is only
+semantically influenced by its predecessor statements, since execution must follow control dependencies.
+This approach ensures the precise preservation of the code’s actual behavior during execution, enabling the
+capture of nuanced interactions between statements that are often overlooked by traditional methods.
+ACM Trans. Softw. Eng. Methodol.
+14 • Zhang et al.
+A statement to be executed depends on its preceding statements during program execution. Specifically, a
+statement can be executed only after all preceding statements have been executed and the required conditions are
+satisfied. Consequently, during the process of updating node information, we focus exclusively on the predecessor
+node. The current node is updated based on data obtained from its predecessor, ensuring an accurate representation
+of the execution flow. By capturing dependencies between code segments and incorporating runtime information,
+CodeGK offers a more refined and comprehensive depiction of the code’s execution behavior.
+Therefore, SimGK restricts its propagation to predecessor nodes only, ensuring that the aggregated label
+of a node reflects only the execution paths that precede it. This design captures the true data and control
+dependencies within programs and avoids introducing noise from successor nodes, which have no semantic effect
+on a statement’s execution. This design decision forms the theoretical foundation for SimGK and distinguishes it
+fundamentally from WL and other symmetric aggregation kernels.
+Formally, for each iteration 푡, we update a node’s label vector 푙
+(푡)
+(푣) as:
+푙
+(푡)
+(푣) = 푙
+(푡−1)
+(푣) + Õ
+푢∈푃 (푣)
+푙
+(푡−1)
+(푢)
+where 푃 (푣) denotes the set of predecessor nodes of 푣 in the uCFG. This formulation differs from WL-style
+kernels, which aggregate over the set of all neighboring nodes 푁 (푣) regardless of edge direction. Our predecessor focused formulation more accurately models real-world code dependencies.
+The CodeGK algorithm operates through three sequential phases: initialization, iterative propagation, and
+similarity assessment, as detailed in Algorithm 1.
+• Initialization Phase: Each node in the uCFG receives an initial vector representation that encapsulates
+its essential semantic features. These vectors combine syntactic elements with contextual information
+from our unified intermediate representation.
+• Iterative Propagation Phase: The algorithm performs 푛 iterations of label refinement, where each
+node’s vector aggregates information from its predecessor nodes. This staged approach:
+– Captures execution flow dependencies through predecessor relationships
+– Preserves isolated nodes by leaving their labels unchanged
+– Enables progressive refinement of contextual information
+– Dynamically adjusts iteration depth based on graph complexity
+• Similarity Assessment Phase: After convergence, the similarity is calculated (details in Section 3.5.2)
+The propagation mechanism specifically focuses on predecessor nodes rather than successors to model actual
+program execution flow, where statement execution depends on completing previous operations. This predecessor centric approach ensures our similarity metric reflects genuine logical equivalence rather than superficial
+structural matches. Nodes update through weighted aggregation of predecessor vectors, with weights determined
+by the normalized frequency of control flow patterns observed during our empirical studies.
+Consider the example illustrated in Figure 7 to provide a clearer description of our algorithm. In this example,
+each node in the graph is initially labeled as shown in Figure 7(a). We then use the predecessor nodes to update
+the labels of the current nodes. For instance, if node B has a predecessor node A, node B will inherit the label
+from node A. These updated labels are depicted in Figure 7(b).
+When nodes 푉 and 푉
+0 have collected labels from all their predecessor nodes, the labels are accumulated to
+produce new labels, as illustrated in Figure 7(c). In Figure 7(d), the newly computed labels are assigned to their
+respective nodes, updating all nodes with new labels based on their immediate predecessors. The same procedure
+is applied to the graph 퐺
+0 . After n rounds of this iterative process, we compare the number of nodes with identical
+labels in both graphs to calculate their similarity. The logic similarity between these two codes is determined
+using one of three methods: (1) using the total number of nodes in the larger graph as the denominator, (2) using
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 15
+the total number of nodes in the smaller graph as the denominator, or (3) using the total number of nodes in
+the concatenated graph as the denominator. We proposed three possible methods. However, it is important to
+emphasize that our approach specifically adopts option (1). The reason for selecting option (1) is that it achieves
+the best performance. More details are in §4.3
+A
+[1000…]
+[0100…]
+[0020…] [0011…]
+B
+C D
+A
+[1000…]
+B
+C D
+[0100…]
+[1000…]
+[0020…]
+[0100…]
+[0011…]
+[0100…]
+(a) Given uCFG G with label (b) Get the label of the predecessor node (c) Merge labels of node (d) Redistribute the node's label
+[0100…]
+[1000…]
+[1000…] [1000…]
+[1100…]
+[0020…]
+[0100…] [0120…]
+[0011…]
+[0100…] [0111…]
+A
+B
+C
+D
+A
+[1000…]
+B
+C D
+[1100…]
+[0120…] [0111…]
+Fig. 7. The concrete implementation process of Code Graph Kernel.
+3.5.2 Similarity Calculation. In this paper, we utilize Eq.(2) as our calculation method. This method is preferred
+because it more effectively determines logical similarity judgments across different programming language codes,
+as demonstrated by subsequent experiments. The formula provided in Eq.(2) uses 퐺1 and 퐺2 to represent the
+uCFGs generated from two distinct languages. Additionally, 푉1 and 푉2 denote the nodes in 퐺1 and 퐺2. The variable
+푛 indicates the number of iterations for node updates, 퐾퐶퐺퐾
+(푛)
+(퐺1,퐺2) represents the number of identical nodes
+after iteration in 퐺1 and 퐺2.
+푠푖푚(퐺1,퐺2) =
+퐾퐶퐺퐾
+(푛)
+(퐺1,퐺2)
+푚푎푥 (|푉1 |, |푉2 |) (2)
+When the similarity score 푠푖푚(퐺1,퐺2) is greater than or equal to a predefined threshold, it indicates that
+the two graphs are logically similar. Conversely, if the similarity score is below this threshold, the graphs are
+considered dissimilar.
+4 EVALUATION
+In this section, we evaluate the performance of SimCL via answering the following three evaluation questions.
+RQ1: Can our proposed SimGK effectively calculate the similarity between the graphical code representations?
+RQ2: What is the performance of SimCL, as compared to the state-of-the-art techniques, in detecting cross language logic similarity?
+RQ3: Can unification and statement encoding assist in logical code similarity analysis?
+4.1 Dataset Generation
+In the field of cross-language code similarity analysis, widely used datasets like CLCDSA [36] and ASTLearner [39]
+are predominantly sourced from programming competition platforms, where functionally equivalent code
+fragments are identified and treated as similar code pairs. These datasets facilitate the identification of cross language matches by offering examples of functionally equivalent code snippets across different programming
+languages and provide resources for training and evaluating the code functionality similarity detection tools.
+ACM Trans. Softw. Eng. Methodol.
+16 • Zhang et al.
+However, this paper focuses on detecting logical similarities in cross-language code, primarily emphasizing
+the consistency of code logic to enable accurate and reliable code pair classification. Due to the scarcity of
+code pairs that meet these stringent criteria, constructing such a dataset is crucial for effectively evaluating the
+tool’s ability to detect logical similarities across languages. This dataset allows for a detailed assessment of the
+tool’s performance in identifying logical similarities across different programming languages. To address this
+issue, we have built two new datasets, TranDataset and FuncDataset, specifically designed to test and validate
+the effectiveness of tools targeting cross-language logical similarity detection. These two datasets serve as key
+benchmarks for evaluating the tool’s ability to recognize code logic across different programming languages.
+This dataset covers a diverse range of coding scenarios and styles, from algorithmic challenges to large-scale
+software projects, enhancing the robustness and diversity of our study.
+Verify True
+False
+Dataset
+Code Translation
+Llama-3 Source Code
+Source Code
+Code Translation
+Code Summarization
+ChatGPT-4 ChatGPT-4 Manual
+True
+Fig. 8. The construction of cross-language logical code similarity dataset.
+Existing research shows that ChatGPT-4 achieves the high accuracy in translating Java code into other
+languages [38]. To this end, we focused our efforts on Java, translating it into Python and C#. This selection is
+supported by the widespread use of Python and C# in various domains, including web development, data science,
+and enterprise applications, making them highly relevant to contemporary programming practices.
+The following sections explain the code translation process in detail. As shown in Figure 8, it includes the
+methods and tools employed to ensure high levels of accuracy, consistency, and fidelity to the original code logic.
+Please translate the following Java code <Java code fragment> into Python and C#, ensuring that the logic and
+functionality remain consistent.
+Fig. 9. The prompt for TranDataset
+Please expand the functionality of the following Java code <Java code fragment> while keeping the logic
+unchanged, and then translate the expanded Java code into Python and C#.
+Fig. 10. The prompt for FuncDataset
+Given the exceptional performance of ChatGPT-4 in code translation tasks [38], we employ it as the core
+tool for translating Java code into Python and C#. To accommodate different datasets, we adopt a differentiated
+prompting strategy: for TranDataset, we utilize the prompt template shown in Figure 9, while for FuncDataset,
+we apply the prompt template illustrated in Figure 10. To ensure the logical consistency of the translation results,
+we further introduce the Llama-3 model to generate summaries for the corresponding Python, C#, and Java code,
+which serve as the basis for logical consistency verification.
+To further ensure the robustness of the dataset, we implemented a two-tier cross-verification mechanism:First,
+we employed LLaMA-3 to generate natural language summaries of the translated and original code. These
+summaries were then compared using GPT-4 to evaluate logical consistency.If inconsistencies were detected, the
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 17
+translation was regenerated. If consistent after two iterations, the code pair was passed to the next step.Finally,
+three expert annotators independently reviewed the translated code for logical consistency. Only code pairs
+unanimously accepted by all reviewers were included. Following reviewer feedback, we additionally constructed
+automated test cases for a random subset of code pairs. These tests validated the functional alignment for
+TranDataset and expected divergence for FuncDataset, confirming our annotations.
+During the verification phase, we input the generated code summaries into ChatGPT-4 to evaluate the consis tency between the Java and Python summaries, as well as between the Java and C# summaries. If the summaries
+are consistent, the translation by ChatGPT-4 is deemed successful. In cases where inconsistencies are detected, the
+translation process is restarted. If discrepancies persist after two iterations, the automated process is terminated,
+and the Java code is annotated for subsequent manual intervention, where ChatGPT-4 is utilized to complete the
+translation.
+It is worth noting that we employ both ChatGPT-4 and Llama-3 to mitigate potential adverse effects caused
+by model homogeneity. If ChatGPT-4 were solely responsible for both code translation and post-translation
+verification, systemic biases inherent to the model could lead to misjudgments. By introducing Llama-3 as an
+independent summary generation tool, we ensure that the process is approached from a different model perspec tive, effectively reducing errors arising from model uniformity and enhancing the reliability and consistency of
+the translation results.
+After all Java codes were translated, we enlisted three domain experts in coding to independently review the
+dataset after all Java codes had been translated. Their primary task was to identify and correct instances where the
+model erroneously classified logically dissimilar code pairs as similar. The three experts independently annotated
+the dataset and utilized ValidateClones[1] to analyze the translated code pairs. After all experts completed their
+reviews, as long as one expert thinks the translation is wrong, the three experts would convene for discussion. If
+it was ultimately determined that the issue was caused by an error in ChatGPT-4’s translation, the translation
+process was restarted, following the aforementioned steps. This rigorous process ensures the logical consistency
+and accuracy of the translated code. The two datasets generated are as follows:
+TranDataset: This dataset randomly selects 7,626 Java code snippets from LeetCode and BigCloneBeach, and
+uses the prompt ChatGPT-4 as of Figure 9 to translate these Java code snippets. Through this process, we obtained
+7,626 pairs of code that have the same logic and same functionality, with each pair containing a Java code, a
+Python code, and a C# code. These code snippets form valid code pairs with each other. Additionally, each code
+snippet is paired with logically different code from the other two languages, resulting in 7,626 negative sample
+pairs.
+FuncDataset: This dataset randomly selects 1,000 Java code snippets from LeetCode and BigCloneBench, and
+uses the prompt in ChatGPT-4 as of Figure 10 to translate these Java code snippets. Based on this, we made
+appropriate extensions to ensure that the translated code maintains the same logic but different functionality.
+Through this process, we obtained 1,000 groups of code that are same logic but different functionality. Since
+there is a significant functional difference between Java & Python, and Java & C#, but logical similarity exists, we
+only consider Java & Python and Java & C# code pairs as valid pairs. Code pairs between Python and C# are not
+included as valid pairs in this dataset, as they are all derived from the extended Java code translations. Negative
+samples are generated by selecting code snippets that exhibit both logical and functional differences, resulting in
+a set of 1,000 negative samples. These examples do not include code pairs consisting of Python and C#.
+We note that several established cross-language datasets—such as Google CodeJam, AtCoder, and XLCoST—have
+been widely used for code similarity research. However, these datasets are predominantly labeled based on
+functional equivalence, i.e., whether different implementations yield the same output on the same inputs. Un fortunately, they do not offer reliable annotations or sufficient diversity to distinguish logic similarity from
+functional similarity, nor do they control for structural variance in control flow or algorithmic design. In contrast,
+our TranDataset and FuncDataset are explicitly designed to control and evaluate along both axes: logic similarity
+ACM Trans. Softw. Eng. Methodol.
+18 • Zhang et al.
+and functional similarity. This design enables more targeted testing of our method’s core capability: detecting
+logic-preserving cross-language code transformations.
+4.2 Experimental Settings
+4.2.1 Computer Configuration. All experiments were performed on a machine equipped with 64 GB of memory,
+an Intel® Xeon® Gold 6226R CPU @ 2.90 GHz × 32, and an RTX 3090 GPU. The machine ran the Ubuntu 22.04
+LTS operating system.
+4.2.2 Comparisions. Based on our research, none of the existing open-source tools for cross-language detection
+can effectively identify similarities in code logic. Specifically, we compare SimCL with the following well-known
+cross-language code cloning tools: CLCDSA [36], C4 [43], CodeBERT [17], RoBERTa [33], ZC3 [28], XLCoST [53],
+which are recognized for their advanced capabilities in detecting code translations across different programming
+languages.
+CLCDSA [36]: This method involves counting nine common code features across Java, C#, and Python. Feature
+vectors are then formed based on these counts. Subsequently, the similarity between pairs of vectors is computed
+to assess whether the corresponding code pairs exhibit similarity.
+C4 [43]: Firstly, CodeBERT is utilized to embed the source code into vector representations. Next, contrastive
+learning techniques are applied to adjust the positioning of code pairs in the vector space: bringing similar pairs
+closer together while moving dissimilar pairs further apart. Finally, the trained model is used to evaluate the
+similarity between different code samples.
+CodeBERT [17]:CodeBERT is a pre-trained model for programming language, which is a multi-programming lingual model pre-trained on NL-PL pairs in 6 programming languages (Python, Java, JavaScript, PHP, Ruby,
+Go).
+RoBERTa [33]:RoBERTa iterates on BERT’s pretraining procedure, including training the model longer, with
+bigger batches over more data; removing the next sentence prediction objective; training on longer sequences;
+and dynamically changing the masking pattern applied to the training data.
+XLCoST [53]:XLCoST is a machine learning benchmark dataset that contains fine-grained parallel data for
+7 commonly used programming languages (C++, Java, Python, C#, Javascript, PHP, C) and natural language
+(English). These data are parallel between the 7 languages, both at the code snippet level and the program level.
+This means that given a program written in one language, the dataset can contain up to 6 identical programs
+written in other programming languages. Each program is divided into multiple code snippets, and programs in
+all languages are aligned at the snippet level. In addition, each snippet is accompanied by an annotation, and the
+annotations for a specific snippet are the same in all languages. In this paper, we use CodeBERT and RoBERTa
+fine-tuned on the dataset proposed by XLCoST as our comparison objects, referred to as (CodeBERT (XL) and
+RoBERTa (XL)) hereafter.
+ZC3 [28]:ZC3 proposes a novel zero-shot cross-language code clone detection method. ZC3 designs contrastive
+fragment predictions to form an isomorphic representation space between different programming languages. On
+this basis, ZC3 uses domain-aware learning and cycle consistency learning to further constrain the model so that
+it generates consistent representations between different languages while maintaining distinctions for different
+types of clones.
+4.3 RQ1: Graphical Similarity Calculation
+In this section, we evaluated various similarity calculation methods and node iteration strategies using the
+TranDataset. To ensure a comprehensive and consistent comparison, we designed three distinct denominator
+strategies to further assess the effectiveness of the similarity measurement methods. These methods share a
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 19
+Table 2. Performance of Weisfeiler-Lehman kernel with different Dominate strategies.
+Dominate Language Pair Precision Recall F1
+MinDominate
+Java & C# 95.11 90.68 92.84
+Python & C# 94.92 93.55 94.23
+Java & Python 94.64 93.24 93.93
+UnionDominate
+Java & C# 99.39 86.33 92.40
+Python & C# 99.64 80.25 88.90
+Java & Python 99.45 78.41 87.69
+MaxDominate
+Java & C# 99.52 92.75 96.02
+Python & C# 99.41 90.14 94.55
+Java & Python 99.41 87.63 93.15
+Table 3. Performance of SCGK and Inverse-SCGK with different Dominate strategies.
+Method Language Pair Precision Recall F1
+Inverse-CodeGK + MinDominate
+Java & C# 83.79 93.90 88.56
+Python & C# 83.05 95.72 88.94
+Java & Python 82.79 95.10 88.52
+Inverse-CodeGK + UnionDominate
+Java & C# 99.43 90.61 94.82
+Python & C# 99.42 86.23 92.36
+Java & Python 99.41 85.16 91.73
+Inverse-CodeGK + MaxDominate
+Java & C# 98.67 94.97 96.78
+Python & C# 98.88 92.98 95.84
+Java & Python 98.92 91.56 95.10
+CodeGK + MinDominate
+Java & C# 78.28 98.34 87.17
+Python & C# 77.77 99.09 87.14
+Java & Python 79.56 97.00 87.42
+CodeGK + UnionDominate
+Java & C# 99.19 91.40 95.14
+Python & C# 99.22 89.41 94.06
+Java & Python 99.05 93.82 96.36
+SimCL (CodeGK + MaxDominate)
+Java & C# 98.39 97.75 98.07
+Python & C# 98.26 97.44 97.85
+Java & Python 98.23 94.91 96.54
+common numerator—the number of nodes with identical labels between the two graphs—ensuring consistency.
+However, the denominators vary as follows: 1) the node count of the larger graph, 2) the node count of the smaller
+graph, and 3) the total node count of both graphs combined. Additionally, building upon existing graph kernel
+algorithms and considering the characteristics of code execution, we introduced a novel graph kernel, CodeGK.
+ACM Trans. Softw. Eng. Methodol.
+20 • Zhang et al.
+Table 4. Performance of traditional graph kernels.
+Method Precision Recall F1
+Java & Python
+Shortest Path Kernel 67.23 78.26 72.33
+Random Walk Kernel 49.53 99.73 66.19
+Java & C#
+Shortest Path Kernel 67.16 81.86 73.78
+Random Walk Kernel 46.93 99.84 63.85
+C# & Python
+Shortest Path Kernel 69.16 81.56 74.85
+Random Walk Kernel 49.50 99.66 66.15
+This method iteratively incorporates the features of each node’s predecessor nodes to update its features, thereby
+capturing hierarchical relationships within the graph. This enhancement allows the method to better reflect the
+transitivity and hierarchy inherent in code logic, resulting in improved accuracy and reliability in similarity
+measurement.
+We conducted comparative experiments to evaluate our method alongside two other approaches: the Weisfeiler Lehman graph kernel (WL) [42] and the Inverse-CodeGK method. The WL method updates node features by
+aggregating information from the neighbors of each node’s neighbors, whereas the Inverse-CodeGK method
+updates node features by collecting information from the successor nodes of each node, representing the inverse
+direction of our approach. The objective of these experiments was to assess the efficiency and computational
+performance of the new graph kernel in comparison to the WL and Inverse-CodeGK methods.
+The results are presented in Table 2. When the Max Denominator is employed as the denominator, all three
+graph kernel iteration strategies yield optimal performance. In contrast, although the Min Denominator strategy
+demonstrates strong recall, it exhibits a significant deficiency in precision, resulting in lower F1 scores. Specifically,
+in cases where code is classified as dissimilar, the Min Denominator strategy tends to produce a higher number
+of false positives. This is attributed to the influence of the smaller graph’s node count on the overall assessment,
+leading to the incorrect classification of two code segments as similar. While this strategy can enhance recall, it
+concurrently amplifies the risk of false positives, making it less suitable for practical applications.
+Conversely, the Union Denominator strategy demonstrates high precision but exhibits lower recall. This
+indicates that the strategy is more effective at identifying dissimilar code, although it may incorrectly classify
+truly similar code pairs as dissimilar. By prioritizing precision, the Union Denominator strategy results in a higher
+false negative rate, thereby rendering it less suitable for scenarios where high recall is critical.
+As detailed in Table 3, the SimGK method utilizes the CodeGK algorithm to update nodes and employs the
+node count of the larger of the two graphs as the denominator in the calculations. SimGK achieve F1 scores of
+98.07%, 97.85%, and 96.54% for the comparisons between Java & C#, Python & C#, and Java & Python, respectively.
+These results demonstrate that our method effectively simulates the execution flow of code to update node labels,
+thereby providing a more precise representation of code logic. As a result, this improves the accuracy of the
+similarity assessments made by our model.
+These comparisons demonstrate that SimGK’s causality-aware design leads to higher fidelity in capturing
+execution logic, outperforming both direction-agnostic kernels (e.g., WL) and inverse-direction variants (e.g.,
+Inverse-CodeGK) in precision, recall, and F1 metrics.
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 21
+This performance gain stems from SimGK’s semantically aligned label propagation, which relies solely on
+predecessor nodes, as opposed to WL’s all-neighbor strategy. This design more accurately reflects actual execution
+semantics of code. The empirical results confirm that SimGK’s theoretically motivated restriction results in better
+precision and recall for detecting logic clones in code.
+Shortest Path [11] and Random Walk [44] are two widely utilized graph kernel algorithms. The Shortest
+Path graph kernel constructs a kernel function based on the shortest paths between pairs of nodes in a graph.
+This method is particularly sensitive to the structural information of the graph, enabling it to capture the
+connections and distance relationships between nodes. However, code graphs are inherently complex structures
+that encompass both the relationships between nodes and intricate code logic. For instance, two code snippets
+might appear similar based on the shortest path between nodes, but a closer examination of the specific logic
+flow reveals significant differences in aspects such as nested loops, conditional structures, and the sequence of
+operations. As a result, the algorithm may erroneously classify many code pairs as similar, irrespective of their
+true logical similarity, leading to high Recall but lower Precision and F1 scores(as shown in Table 4).
+The Random Walk graph kernel generates a series of node sequences through random walks on the graph,
+subsequently constructing the kernel function based on these sequences. This method enables the exploration of
+both the global structure and local details of the graph, offering flexibility through the adjustment of random walk
+parameters to accommodate varying scenarios. However, the inherent randomness of this approach may introduce
+instability and inaccuracies in capturing key features within the code graph. As a result, critical structural and
+semantic information in the code graph may be either randomly overlooked or insufficiently emphasized during
+the random walk process, complicating the accurate identification and measurement of these essential similarity
+features.
+In contrast, the SimGK iteratively aggregates information from nodes and their neighborhoods, enabling a
+more comprehensive and effective capture of the graph’s structural and attribute features. When processing code
+graphs, it is better equipped to recognize the similarity between two pieces of code. Because the SimGK excels
+at handling the complex structures and semantic information in code graphs, it outperforms the Random Walk
+graph kernel in terms of Precision, Recall, and F1 score, providing a more accurate measure of similarity between
+code graphs.
+These experiments validate that our predecessor-based aggregation (SimGK) consistently outperforms both
+successor-based aggregation (Inverse-CodeGK) and global neighborhood aggregation (WL kernel) across all
+evaluation scenarios. This empirically supports our design choice and highlights the importance of modeling
+control flow semantics directionally when analyzing code logic.
+Answer to RQ1: SimGK demonstrates that the node iteration method CodeGK, when using the node count of
+the largest graph as the denominator, achieves superior and more balanced performance compared to methods
+that use the node count of the smallest graph or the combined node count of both graphs. Furthermore, our
+approach outperforms existing common graph kernel algorithms in overall performance.
+4.4 RQ2: Performance Comparison
+4.4.1 Performance on TranDataset. In this section, we evaluate the performance of SimCL in comparison with a
+range of state-of-the-art methods for cross-language code logic similarity analysis. To examine generalization
+capabilities, all models are tested on our proposed TranDataset. Among them, CLCDSA [36] and C4 [44] are
+trained using their respective training sets, while SimCL operates in a fully unsupervised manner and does not
+rely on any training data.
+The results, summarized in Table 5, show that SimCL achieves Precision values of 98.39%, 98.26%, and 98.23%
+across the Java–C#, Python–C#, and Java–Python pairs, respectively. Corresponding Recall values are 97.75%,
+ACM Trans. Softw. Eng. Methodol.
+22 • Zhang et al.
+Table 5. Code Similarity Analysis Results on TranDataset.
+Tool Language Precision Recall F1
+C4
+Java & C# 91.01 75.63 82.61
+Python & C# 90.61 79.69 84.03
+Java & Python 92.17 75.09 82.76
+CLCDSA
+Java & C# 52.41 65.99 58.43
+Python & C# 50.78 96.1 66.45
+Java & Python 49.95 88.46 63.85
+CodeBERT
+Java & C# 86.42 78.95 82.51
+Python & C# 84.71 81.03 82.83
+Java & Python 85.37 80.44 82.83
+RoBERTa
+Java & C# 84.31 74.89 79.28
+Python & C# 83.92 73.24 78.22
+Java & Python 82.45 72.16 76.96
+CodeBERT (XL)
+Java & C# 90.03 85.14 87.52
+Python & C# 89.27 84.01 86.55
+Java & Python 88.92 83.29 86.00
+RoBERTa (XL)
+Java & C# 89.74 81.33 85.33
+Python & C# 87.91 83.26 85.52
+Java & Python 88.12 79.65 83.66
+ZC3
+Java & C# 91.26 86.52 88.82
+Python & C# 90.11 84.37 87.15
+Java & Python 89.88 85.20 87.47
+Our Method
+(SimCL)
+Java & C# 98.39 97.75 98.07
+Python & C# 98.26 97.44 97.85
+Java & Python 98.23 94.91 96.54
+97.44%, and 94.91%, with F1 scores reaching 98.07%, 97.85%, and 96.54%. Compared to CLCDSA, which achieves
+average Precision and F1 scores below 55% and 63% respectively, SimCL shows over 40 percentage points of
+improvement, highlighting its superior ability to identify deep logical similarity.
+This performance advantage is primarily due to SimCL’s architecture, which leverages internal code logic and
+cross-language structural normalization. Unlike CLCDSA, which relies on a limited set of handcrafted syntactic
+features shared across Java, Python, and C#, SimCL performs a structural abstraction and logic-aware alignment,
+enabling more robust similarity reasoning beyond shallow syntax.
+Compared to C4, which combines CodeBERT with a contrastive learning framework, SimCL outperforms
+it across all language pairs. While C4 effectively captures surface-level semantics and yields relatively high
+Precision, its contrastive loss lacks fine-grained logical supervision, limiting its ability to generalize to deeper
+structural variations. In contrast, SimCL builds richer semantic and structural correspondence by jointly encoding
+logic flow and context, leading to better Recall and overall F1 performance.
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 23
+Table 6. Code Similarity Analysis Results on FuncDataset
+Language Precision Recall F1
+C4 Java & C# 91.81 73.19 81.45
+Java & Python 91.78 69.86 79.33
+CLCDSA Java & C# 51.21 62.35 56.23
+Java & Python 48.43 83.17 61.21
+CodeBERT
+Java & C# 83.82 76.32 79.88
+Python & C# 82.13 78.42 80.23
+Java & Python 83.01 77.96 80.40
+RoBERTa
+Java & C# 81.91 72.56 76.93
+Python & C# 81.27 71.13 75.89
+Java & Python 80.04 69.98 74.66
+CodeBERT (XL)
+Java & C# 87.46 82.76 85.04
+Python & C# 86.45 81.44 83.88
+Java & Python 86.02 80.78 83.32
+RoBERTa (XL)
+Java & C# 86.97 78.90 82.72
+Python & C# 85.18 80.33 82.68
+Java & Python 85.33 77.18 81.03
+ZC3
+Java & C# 88.43 83.99 86.14
+Python & C# 87.32 81.71 84.42
+Java & Python 86.94 82.53 84.68
+Our Method
+(SimCL)
+Java & C# 97.03 94.66 95.73
+Java & Python 97.58 92.69 95.07
+Among the transformer-based baselines, CodeBERT and RoBERTa (and their XL variants) exhibit reasonably
+strong results, especially CodeBERT (XL), which achieves F1 scores up to 87.52% on Java–C#. However, these
+models are pretrained on monolingual or multilingual code corpora without explicit cross-language supervi sion. They often excel in capturing token-level semantic similarity, but they lack the inductive bias needed for
+logic abstraction and alignment across languages. Their relatively lower performance on Python-related pairs,
+particularly for RoBERTa, also indicates a bias toward more structurally similar languages like Java and C#.
+ZC3 shows competitive performance with F1 scores around 88%, benefiting from its combination of contrastive
+objectives and structural representations. However, unlike SimCL, ZC3 does not explicitly model logic invariance
+or exploit unsupervised logic alignment, which limits its performance ceiling, particularly in cases of structural
+transformations or unconventional code styles.
+Overall, the results demonstrate that SimCL’s logic-centric, unsupervised framework offers a significant
+advantage over both feature-engineered methods and deep learning models relying on functional semantics.
+Averaging across all pairs, SimCL achieves 98.29% Precision, 96.70% Recall, and 97.49% F1, showcasing its reliability
+and robustness in capturing logic similarity across diverse language boundaries.
+4.4.2 Performance on FuncDataset. To further validate the generalization capacity of SimCL, we evaluate its
+performance on FuncDataset, which includes code pairs that are logically similar but functionally different. This
+ACM Trans. Softw. Eng. Methodol.
+24 • Zhang et al.
+Table 7. Time performance on TranDataset
+Tool Processing (One-Time) Prediction (Per-Query) Total Per-Query Cost
+C4 34062.7s (training) 215.1s 215.1s
+CLCDSA 375.4s (feature extract) 2.9s 2.9s
+CodeBERT 0s 68.3s 68.3s
+RoBERTa 0s 70.6s 70.6s
+CodeBERT (XL) 43767.7s (fine-tuning) 66.7s 66.7s
+RoBERTa (XL) 40087.2s (fine-tuning) 69.5s 69.5s
+ZC3 174214.5s (training) 74.2s 74.2s
+Our Method (SimCL) N/A 43.8s + 9.4s 53.2s
+dataset poses a greater challenge than TranDataset, as functional divergence introduces noise that often misleads
+traditional similarity detection tools.
+The results in Table 6 reveal a general decline in performance for all methods. This is expected, as most
+baselines, including CLCDSA, C4, and CodeBERT, are designed to capture functional or semantic-level similarity.
+For example, C4’s reliance on CodeBERT embeddings, trained primarily on functionally equivalent samples,
+leads to weaker performance on logically similar but functionally diverse code. CLCDSA’s syntactic rules are also
+ineffective in capturing logic invariants beyond token similarity, leading to frequent misclassifications.
+RoBERTa and its XL variant continue to show moderate performance, but their semantic focus makes them
+vulnerable to functional variations. ZC3, although integrating structural and contrastive signals, still lacks explicit
+modeling of logical consistency, resulting in only partial improvements.
+In contrast, SimCL explicitly targets logic similarity regardless of functional discrepancies. It achieves F1 scores
+of 95.73% and 95.07% on Java–C# and Java–Python, respectively, significantly outperforming all baselines. For
+example, SimCL is able to identify that a bubble sort algorithm and its variant with additional second-largest
+selection logic share a common logical structure. While most methods misclassify such pairs due to functional
+deviation, SimCL’s structure-aware logic abstraction ensures accurate similarity detection.
+When comparing TranDataset and FuncDataset, a clear performance gap emerges. The average F1 of SimCL
+drops from 97.49% to 95.40%, highlighting the increased difficulty in reasoning under functional variation.
+Nevertheless, SimCL consistently ranks highest across all settings, demonstrating strong resilience and adaptability
+to logic-preserving transformations, even in the presence of added complexity.
+4.4.3 Time Performance. To complement our evaluation of accuracy and generalization, we further assess the
+time efficiency of SimCL and competing tools using the TranDataset. Table 7 summarizes the computational
+cost of each method in terms of (1) one-time processing cost—comprising training or feature extraction—and
+(2) per-query prediction time, defined as the time required for a single code pair similarity prediction. The total
+per-query cost is reported as the sum of the relevant processing components amortized over the dataset.
+Notably, SimCL does not require any training or fine-tuning phases. Instead, it performs lightweight static
+analysis, transforming input programs into unified control flow graphs (uCFGs) followed by a structure-aware
+inference process. As shown in Table 7, SimCL achieves a total per-query cost of 53.2 seconds, which includes
+43.8 seconds for uCFG transformation and 9.4 seconds for similarity computation.
+In contrast, C4 incurs a substantial processing overhead of 34,062.7 seconds for model training and an additional
+215.1 seconds per query, resulting in the highest overall computational cost among all methods evaluated. This
+inefficiency stems from its reliance on a supervised contrastive learning framework built atop CodeBERT, requiring
+extensive training and inference time.
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 25
+Table 8. Effectiveness of each incomplete variant of our approach
+Language Precision Recall F1
+Non-Unification
+Java & C# 96.99 94.87 95.92
+Python & C# 96.86 73.59 83.64
+Java & Python 97.36 74.45 84.38
+Non-Encoding
+Java & C# 71.6 99.78 83.37
+Python & C# 71.77 99.05 83.23
+Java & Python 74.37 98.36 84.7
+Our Method
+(SimCL)
+Java & C# 98.39 97.75 98.07
+Python & C# 98.26 97.44 97.85
+Java & Python 98.23 94.91 96.54
+CLCDSA, although also involving preprocessing (375.4 seconds for feature extraction), achieves the lowest
+per-query prediction time at 2.9 seconds, owing to its lightweight handcrafted feature set. However, this simplicity
+comes at the cost of substantially lower accuracy, as discussed in Section 4.4.1. In comparison, SimCL’s slightly
+longer prediction time is justified by its far superior performance, as it conducts deeper logic-level analysis rather
+than relying solely on surface-level syntactic features.
+Transformer-based baselines such as CodeBERT and RoBERTa, which require no fine-tuning in this context,
+demonstrate moderate prediction times (68.3s and 70.6s respectively). However, their XL variants—CodeBERT
+(XL) and RoBERTa (XL)—incur significant processing time due to fine-tuning (43,767.7s and 40,087.2s respectively),
+although their per-query prediction times remain similar.
+The ZC3 framework shows the second-highest cost, with a training time of 174,214.5 seconds and per-query
+prediction time of 74.2 seconds, reflecting the overhead introduced by its complex structural modeling and
+contrastive training pipeline.
+Overall, SimCL strikes a favorable balance between processing efficiency and analytical depth. While CLCDSA
+remains the fastest in prediction time due to its simplicity, SimCL achieves competitive speed with vastly superior
+accuracy. More importantly, compared to the most computationally intensive method (C4), SimCL is approximately
+646 times more efficient in per-query cost, and more than five times faster than CLCDSA in overall processing
+duration. These results highlight SimCL’s practicality and scalability for real-world cross-language code logic
+similarity analysis tasks.
+Answer to RQ2: In the field of cross-language code logic similarity detection, SimCL demonstrates outstanding
+performance advantages compared to the existing tools. Whether dealing with cases where the logic is similar
+but the functionality differs, or scenarios where both the logic and functionality are similar, SimCL achieves
+higher detection accuracy and also achieves optimal performance in terms of time cost.
+4.5 RQ3: Ablation Experiment
+In this experiment, we aim to perform a meticulous examination of the code standardization module in our
+methodology to further assess its effectiveness in achieving code harmonization and enhancing cross-language
+compatibility. To highlight the importance of each component, we compare our approach with two of its
+incomplete variants. The experiment is conducted on the TranDataset.
+ACM Trans. Softw. Eng. Methodol.
+26 • Zhang et al.
+• Non Unification: We conducted experiments using data without code unification, while keeping all
+other modules and parameters unchanged.
+• Non Encoding: We represent each statement as an 11-dimensional vector with all elements set to one,
+while keeping all other modules and parameters unchanged.
+The impact of code unification is presented in Table 8. Before unification, the metrics for Recall, Precision, and
+F1 were relatively low, except for Java and C#, reflecting challenges in achieving high precision in logical similarity
+assessment. However, following the unification process, all metrics demonstrated substantial improvements, with
+Precision and F1 increasing by over 20% and 10%, respectively. This significant enhancement underscores the
+effectiveness of unifying code from different programming languages into a uCFG to optimize the accuracy of
+logical similarity evaluations. It further emphasizes the importance of consistent intermediate representations
+in cross-language code analysis. Notably, the metrics for Java and C# deviate by approximately 2% from their
+unified values, primarily due to the similar syntactic structures of these two languages, resulting in minimal
+structural differences before unification.
+Table 8 presents the results of our experiments, comparing scenarios with and without statement embedding.
+When the internal information of each node within the uCFG is fully considered, rather than focusing solely
+on code structure, both precision and F1 scores exhibit improvement. However, the recall of the method that
+disregards internal node information surpasses that of our approach. This phenomenon arises because omitting
+node information and considering only the code structure enhances the method’s ability to identify similar code
+pairs. However, this also increases the likelihood of misclassifying structurally similar but logically distinct code
+pairs as equivalent, leading to false positives. This explains why our method, which effectively mitigates such
+false positives, achieves superior F1 scores.
+Answer to RQ3: In SimCL, code unification and statement encoding play a crucial role in cross-language code
+logic similarity analysis. By standardizing the syntax of different programming languages and consistently
+encoding statements, SimCL can analyze the logic of code across different languages more accurately.
+5 RELATED WORK
+Code similarity detection has been widely studied, with methods generally categorized into single-language and
+cross-language approaches.
+5.1 Single-Language Code Similarity Detection
+Several tools and techniques have been proposed for detecting similarity within a single programming language,
+primarily classified into four categories: The text-based methods [8, 9, 18, 23, 24, 29] treat source code as plain text,
+comparing similarity without distinguishing code structures or semantics; The token-based methods [25, 30, 41, 50]
+analyze the relationships and semantics between tokens by tokenizing the code and computing similarity at
+the token level; Tree-based methods [10, 19, 20, 22, 47, 49, 51] transform code into Abstract Syntax Trees (ASTs)
+and assess similarity through tree-based operations; Graph-based methods [27, 31, 32, 46, 48, 54] extract graph
+structures from code, such as Control Flow Graphs (CFGs) and Program Dependency Graphs (PDGs), leveraging
+graph-based similarity techniques.
+5.2 Cross-Language Code Similarity Detection
+Detecting similarity across different programming languages introduces additional challenges due to syn tactic and structural differences. Several approaches have been developed to address these challenges. The
+Representation-based approaches use different representations to normalize source code across languages. For
+example, CLCMiner [14] avoids intermediate representations by applying NLP techniques to diffs of source
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 27
+code; LICCA [45], built upon SSQSA [13], employs enriched Concrete Syntax Trees (eCST) [40] and the Longest
+Common Subsequence (LCS) for similarity computation; Kraft et al. [26] leverage CodeDOM as an intermediate
+representation to facilitate cross-language clone detection using tree-based analysis.
+The API-based approaches leverage API usage patterns to bridge syntactic gaps, such as CLCDSA [36], which
+extracts nine common code features between Java and Python, using API-based filtering for similarity detection.
+Also, Nafi et al. [37] unify API calls across languages, converting source code into API sequences.
+The Execution-based approaches rely on runtime behavior to determine similarity. For instance, SLACC [34]
+executes code with structured inputs and compares output behavior, and COSAL [35] combines static (token and
+structure similarity) and dynamic (I/O-based) analysis, integrating results through non-dominated sorting.
+Recently, Machine learning-based approaches have been applied to cross-language similarity learning, such as
+ASTLearner [39] and C4 [43]. The former employs semi-supervised learning and LSTM-based neural networks for
+similarity detection, and the latter employs CodeBERT [17] to generate language-agnostic embeddings, refining
+similarity assessment through contrastive learning.
+ZC3 [28] proposes a zero-shot cross-language clone detection framework based on pretrained CodeBERT
+embeddings. While ZC3 introduces the distinction between functional and structural similarity, its approach still
+primarily models semantic embeddings of code, which may conflate functional outcomes with internal logic. Our
+approach differs in that we do not rely on learned representations from large language models but instead use
+a logic-driven representation (uCFG) and a structural graph kernel, which more directly models the execution
+semantics and logic structure of programs.
+These tools employ diverse methodologies, including representation transformation, API extraction, execution
+analysis, and machine learning. While effective in detecting functional similarity, many approaches struggle with
+logical similarity, often producing false positives due to insufficient structural analysis.
+6 DISCUSSION
+Threats to Validity: Our approach faces two primary challenges. First, we generate logically equivalent cross language code pairs by collecting existing Java code and translating it into other languages using ChatGPT-4.
+However, ensuring complete accuracy in translations produced by large language models remains a challenge. To
+mitigate potential translation errors, we employ Llama-3 to generate code summaries and leverage ChatGPT-4
+for subsequent validation. Additionally, two domain specialists with extensive experience review and refine the
+translations, significantly improving their overall accuracy.
+Second, while standardizing the code, we have effectively addressed most unique grammatical constructs.
+However, certain rare coding styles may not be fully standardized. Nonetheless, a thorough review by industry
+professionals has ensured that the impact of these outliers on our analysis remains minimal, as further supported
+by our experimental results.
+Limitations and Future Work: The primary limitation of SimCL is that our analysis currently focuses on
+Java, Python, and C#. Other programming languages have not been extensively examined, limiting the broader
+applicability of our approach in cross-language code similarity evaluations. While uCFGs effectively capture the
+control-flow structure of programs, they may not fully express all semantic equivalences or nuances. Certain
+low-level or optimization-preserving transformations—such as variable renaming, loop unrolling, or dead code
+removal—are not distinguishable under our current structural representation. Furthermore, uCFG does not
+capture data flow dependencies or variable scoping semantics. In future work, we plan to explore the integration
+of data-flow graphs, value dependence analysis, or symbolic representations to complement control-flow-based
+similarity detection.
+For future work, we are committed to enhancing the performance of SimCL and expanding its applicability
+to a wider range of programming languages. Our goal is to analyze and incorporate the distinctive features of
+ACM Trans. Softw. Eng. Methodol.
+28 • Zhang et al.
+additional languages, thereby improving both coverage and accuracy. We plan to standardize the structure and
+syntax of these languages and convert their source code into uIR using our code unification module, which will
+then be transformed into uCFG for logical similarity analysis. Furthermore, we aim to integrate multiple cross language code similarity detection tools into a unified system, delivering a seamless and cohesive user experience.
+This includes developing an intuitive user interface and providing flexible configuration options, enabling users
+to efficiently utilize our logic-driven framework for comprehensive and effective code analysis. We aim to expand
+our language normalization engine to cover a broader range of semantic constructs across languages. This
+includes unifying asynchronous control structures, functional APIs (e.g., Java streams, Python generators), and
+type system features. We also plan to leverage compiler IRs or semantic-preserving transformation passes to
+achieve deeper alignment across source languages.
+7 CONCLUSION
+In this paper, we introduce SimCL, a novel framework for detecting logical similarity across different programming
+languages. Our framework currently supports similarity analysis across Java, Python, and C#. To enable effective
+cross-language comparison, we propose a language-agnostic intermediate representation, uIR, and establish a
+unified control flow graph representation, uCFG, to capture structural and semantic similarities. Additionally,
+we develop a graph kernel-based similarity calculation algorithm, SimGK, specifically designed to identify
+logical similarities in cross-language code pairs. To evaluate the effectiveness of our approach, we construct two
+comprehensive cross-language datasets, TranDataset and FuncDataset, by translating Java code into Python
+using ChatGPT-4 and Llama-3. We rigorously benchmark our method against state-of-the-art tools, including
+CLCDSA [36] and C4 [43], focusing on key effectiveness metrics. Experimental results demonstrate that SimCL
+achieves high recall and F1 scores while maintaining optimal computational efficiency, highlighting its capability
+in accurately detecting logical similarities across languages.
+ACKNOWLEDGMENTS
+This research is supported by NSFC Grant (No. 62372490, W2412110), the Fundamental Research Funds for the
+Central Universities, and CCF-NOSFUS Kunpeng Fund.
+REFERENCES
+[1] 2016. ValidateClones. https://github.com/jeffsvajlenko/ValidateClones.
+[2] 2022. StatiCFG. https://github.com/coetaur0/staticfg.
+[3] 2023. Code Translation using LLMs: A Case Study using Library Data and LaunchPad Playground. https://medium.com/@nlb.dataoffice
+/code-translation-using-llms-a-case-study-using-library-data-and-launchpad-playground-3ee9d8e832d1.
+[4] 2024. Cody. https://github.com/sourcegraph/cody.
+[5] 2024. CSharpASTParse. https://github.com/dotnet/roslyn.
+[6] 2024. JavaASTParse. https://github.com/eclipse-jdt/eclipse.jdt.core.
+[7] 2024. PythonASTParse. https://github.com/python/cpython/blob/main/Lib/ast.py.
+[8] Brenda S Baker. 1995. On finding duplication and near-duplication in large software systems. In Proceedings of 2nd Working Conference
+on Reverse Engineering. IEEE, 86–95.
+[9] Brenda S Baker. 1997. Parameterized duplication in strings: Algorithms and an application to software maintenance. SIAM J. Comput.
+26, 5 (1997), 1343–1362.
+[10] Ira D Baxter, Andrew Yahin, Leonardo Moura, Marcelo Sant’Anna, and Lorraine Bier. 1998. Clone detection using abstract syntax trees.
+In Proceedings. International Conference on Software Maintenance (Cat. No. 98CB36272). IEEE, 368–377.
+[11] Karsten M Borgwardt and Hans-Peter Kriegel. 2005. Shortest-path kernels on graphs. In Fifth IEEE international conference on data
+mining (ICDM’05). IEEE, 8–pp.
+[12] Cristian Botelho. 2023. Efficiency of AI in Code Translation. https://www.linkedin.com/pulse/efficiency-ai-code-translation-cristian botelho-bkstf.
+[13] Zoran Budimac, Gordana Rakić, and Miloš Savić. 2012. SSQSA architecture. In Proceedings of the Fifth Balkan Conference in Informatics.
+287–290.
+ACM Trans. Softw. Eng. Methodol.
+Cross-Language Analysis beyond Functional Equivalence • 29
+[14] Xiao Cheng, Zhiming Peng, Lingxiao Jiang, Hao Zhong, Haibo Yu, and Jianjun Zhao. 2016. Mining revision histories to detect cross language clones without intermediates. In Proceedings of the 31st IEEE/ACM International Conference on Automated Software Engineering.
+696–701.
+[15] James R Cordy and Chanchal K Roy. 2011. The NiCad clone detector. In 2011 IEEE 19th International Conference on Program Comprehension.
+IEEE, 219–220.
+[16] Alexander Eser. 2024. Essential Coding Statistics In 2024. https://zipdo.co/statistics/coding/.
+[17] Zhangyin Feng, Daya Guo, Duyu Tang, Nan Duan, Xiaocheng Feng, Ming Gong, Linjun Shou, Bing Qin, Ting Liu, Daxin Jiang, et al.
+2020. Codebert: A pre-trained model for programming and natural languages. arXiv preprint arXiv:2002.08155 (2020).
+[18] Nils Göde and Rainer Koschke. 2009. Incremental clone detection. In 2009 13th European conference on software maintenance and
+reengineering. IEEE, 219–228.
+[19] Tiancheng Hu, Zijing Xu, Yilin Fang, Yueming Wu, Bin Yuan, Deqing Zou, and Hai Jin. 2023. Fine-Grained Code Clone Detection with
+Block-Based Splitting of Abstract Syntax Tree. In Proceedings of the 32nd ACM SIGSOFT International Symposium on Software Testing and
+Analysis. 89–100.
+[20] Yutao Hu, Deqing Zou, Junru Peng, Yueming Wu, Junjie Shan, and Hai Jin. 2022. TreeCen: Building tree graph for scalable semantic
+code clone detection. In Proceedings of the 37th IEEE/ACM International Conference on Automated Software Engineering. 1–12.
+[21] Lingxiao Jiang, Ghassan Misherghi, Zhendong Su, and Stephane Glondu. 2007. Deckard: Scalable and accurate tree-based detection of
+code clones. In 29th International Conference on Software Engineering (ICSE’07). IEEE, 96–105.
+[22] Lingxiao Jiang, Ghassan Misherghi, Zhendong Su, and Stephane Glondu. 2007. Deckard: Scalable and accurate tree-based detection of
+code clones. In 29th International Conference on Software Engineering (ICSE’07). IEEE, 96–105.
+[23] J Howard Johnson. 1994. Substring Matching for Clone Detection and Change Tracking.. In ICSM, Vol. 94. 120–126.
+[24] Toshihiro Kamiya. 2021. Ccfinderx: An interactive code clone analysis environment. Code Clone Analysis: Research, Tools, and Practices
+(2021), 31–44.
+[25] Toshihiro Kamiya, Shinji Kusumoto, and Katsuro Inoue. 2002. CCFinder: A multilinguistic token-based code clone detection system for
+large scale source code. IEEE transactions on software engineering 28, 7 (2002), 654–670.
+[26] Nicholas A Kraft, Brandon W Bonds, and Randy K Smith. 2008. Cross-language Clone Detection.. In SEKE. 54–59.
+[27] Jens Krinke. 2001. Identifying similar code with program dependence graphs. In Proceedings eighth working conference on reverse
+engineering. IEEE, 301–309.
+[28] Jia Li, Chongyang Tao, Zhi Jin, Fang Liu, and Ge Li. 2023. ZC 3: Zero-shot cross-language code clone detection. In 2023 38th IEEE/ACM
+International Conference on Automated Software Engineering. 875–887.
+[29] Liuqing Li, He Feng, Wenjie Zhuang, Na Meng, and Barbara Ryder. 2017. Cclearner: A deep learning-based clone detection approach. In
+2017 IEEE international conference on software maintenance and evolution (ICSME). IEEE, 249–260.
+[30] Zhenmin Li, Shan Lu, Suvda Myagmar, and Yuanyuan Zhou. 2006. CP-Miner: Finding copy-paste and related bugs in large-scale
+software code. IEEE Transactions on software Engineering 32, 3 (2006), 176–192.
+[31] Chao Liu, Chen Chen, Jiawei Han, and Philip S Yu. 2006. GPLAG: detection of software plagiarism by program dependence graph
+analysis. In Proceedings of the 12th ACM SIGKDD international conference on Knowledge discovery and data mining. 872–881.
+[32] Jiahao Liu, Jun Zeng, Xiang Wang, and Zhenkai Liang. 2023. Learning graph-based code representations for source-level functional
+similarity detection. In 2023 IEEE/ACM 45th International Conference on Software Engineering (ICSE). IEEE, 345–357.
+[33] Yinhan Liu, Myle Ott, Naman Goyal, Jingfei Du, Mandar Joshi, Danqi Chen, Omer Levy, Mike Lewis, Luke Zettlemoyer, and Veselin
+Stoyanov. 2019. Roberta: A robustly optimized bert pretraining approach. arXiv preprint arXiv:1907.11692 (2019).
+[34] George Mathew, Chris Parnin, and Kathryn T Stolee. 2020. Slacc: Simion-based language agnostic code clones. In Proceedings of the
+ACM/IEEE 42nd International Conference on Software Engineering. 210–221.
+[35] George Mathew and Kathryn T Stolee. 2021. Cross-language code search using static and dynamic analyses. In Proceedings of the 29th
+ACM Joint Meeting on European Software Engineering Conference and Symposium on the Foundations of Software Engineering. 205–217.
+[36] Kawser Wazed Nafi, Tonny Shekha Kar, Banani Roy, Chanchal K Roy, and Kevin A Schneider. 2019. Clcdsa: cross language code clone
+detection using syntactical features and api documentation. In 2019 34th IEEE/ACM International Conference on Automated Software
+Engineering (ASE). IEEE, 1026–1037.
+[37] Kawser Wazed Nafi, Banani Roy, Chanchal K Roy, and Kevin A Schneider. 2020. A universal cross language software similarity detector
+for open source software categorization. Journal of Systems and Software 162 (2020), 110491.
+[38] Rangeet Pan, Ali Reza Ibrahimzada, Rahul Krishna, Divya Sankar, Lambert Pouguem Wassi, Michele Merler, Boris Sobolev, Raju Pavuluri,
+Saurabh Sinha, and Reyhaneh Jabbarvand. 2024. Lost in translation: A study of bugs introduced by large language models while
+translating code. In Proceedings of the IEEE/ACM 46th International Conference on Software Engineering. 1–13.
+[39] Daniel Perez and Shigeru Chiba. 2019. Cross-language clone detection by learning over abstract syntax trees. In 2019 IEEE/ACM 16th
+International Conference on Mining Software Repositories (MSR). IEEE, 518–528.
+[40] Gordana Rakić. 2015. Extendable and adaptable framework for input language independent static analysis. Ph. D. Dissertation. University
+of Novi Sad (Serbia).
+ACM Trans. Softw. Eng. Methodol.
+30 • Zhang et al.
+[41] Hitesh Sajnani, Vaibhav Saini, Jeffrey Svajlenko, Chanchal K Roy, and Cristina V Lopes. 2016. Sourcerercc: Scaling code clone detection
+to big-code. In Proceedings of the 38th International Conference on Software Engineering. 1157–1168.
+[42] Nino Shervashidze, Pascal Schweitzer, Erik Jan Van Leeuwen, Kurt Mehlhorn, and Karsten M Borgwardt. 2011. Weisfeiler-lehman graph
+kernels. Journal of Machine Learning Research 12, 9 (2011).
+[43] Chenning Tao, Qi Zhan, Xing Hu, and Xin Xia. 2022. C4: Contrastive cross-language code clone detection. In Proceedings of the 30th
+IEEE/ACM International Conference on Program Comprehension. 413–424.
+[44] S Vichy N Vishwanathan, Nicol N Schraudolph, Risi Kondor, and Karsten M Borgwardt. 2010. Graph kernels. Journal of Machine
+Learning Research 11 (2010), 1201–1242.
+[45] Tijana Vislavski, Gordana Rakić, Nicolás Cardozo, and Zoran Budimac. 2018. LICCA: A tool for cross-language clone detection. In 2018
+IEEE 25th international conference on software analysis, evolution and reengineering (SANER). IEEE, 512–516.
+[46] Min Wang, Pengcheng Wang, and Yun Xu. 2017. CCSharp: An efficient three-phase code clone detector using modified PDGs. In 2017
+24th Asia-Pacific Software Engineering Conference (APSEC). IEEE, 100–109.
+[47] Wenhan Wang, Ge Li, Bo Ma, Xin Xia, and Zhi Jin. 2020. Detecting code clones with graph neural network and flow-augmented abstract
+syntax tree. In 2020 IEEE 27th International Conference on Software Analysis, Evolution and Reengineering (SANER). IEEE, 261–271.
+[48] Seongil Wi, Sijae Woo, Joyce Jiyoung Whang, and Sooel Son. 2022. HiddenCPG: large-scale vulnerable clone detection using subgraph
+isomorphism of code property graphs. In Proceedings of the ACM Web Conference 2022. 755–766.
+[49] Yueming Wu, Siyue Feng, Deqing Zou, and Hai Jin. 2022. Detecting semantic code clones by building AST-based Markov chains model.
+In Proceedings of the 37th IEEE/ACM International Conference on Automated Software Engineering. 1–13.
+[50] Xifeng Yan, Jiawei Han, and Ramin Afshar. 2003. Clospan: Mining: Closed sequential patterns in large datasets. In Proceedings of the
+2003 SIAM international conference on data mining. SIAM, 166–177.
+[51] Jian Zhang, Xu Wang, Hongyu Zhang, Hailong Sun, Kaixuan Wang, and Xudong Liu. 2019. A novel neural source code representation
+based on abstract syntax tree. In 2019 IEEE/ACM 41st International Conference on Software Engineering (ICSE). IEEE, 783–794.
+[52] Qinkai Zheng, Xiao Xia, Xu Zou, Yuxiao Dong, Shan Wang, Yufei Xue, Lei Shen, Zihan Wang, Andi Wang, Yang Li, et al. 2023. Codegeex:
+A pre-trained model for code generation with multilingual benchmarking on humaneval-x. In Proceedings of the 29th ACM SIGKDD
+Conference on Knowledge Discovery and Data Mining. 5673–5684.
+[53] Ming Zhu, Aneesh Jain, Karthik Suresh, Roshan Ravindran, Sindhu Tipirneni, and Chandan K Reddy. 2022. Xlcost: A benchmark dataset
+for cross-lingual code intelligence. arXiv preprint arXiv:2206.08474 (2022).
+[54] Yue Zou, Bihuan Ban, Yinxing Xue, and Yun Xu. 2020. CCGraph: a PDG-based code clone detector with approximate graph matching.
+In Proceedings of the 35th IEEE/ACM International Conference on Automated Software Engineering. 931–942.
+ACM Trans. Softw. Eng. Methodol.

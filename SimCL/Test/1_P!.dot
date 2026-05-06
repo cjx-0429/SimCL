@@ -1,0 +1,7 @@
+digraph CFG{4478023615008541269 [label="self.list = [1, 2, 3, 4, 5]
+self.index = 0"]
+6801526245970683419 [label="result = self.list[self.index]
+self.index += 1
+result = result * 2
+return result"]
+}
